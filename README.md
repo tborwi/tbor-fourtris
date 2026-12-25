@@ -6,6 +6,15 @@ look, original chiptune music and rules taken from the classic NES Tengen cartri
 
 ![Title screen](docs/screenshots/title.png)
 
+## Download
+
+**[Latest release](https://github.com/tborwi/tbor-fourtris/releases/latest)** (x86_64):
+
+- **Windows**: [fourtris-windows-x86_64.zip](https://github.com/tborwi/tbor-fourtris/releases/latest/download/fourtris-windows-x86_64.zip). Unzip it and run `fourtris.exe`.
+- **Linux**: [fourtris-linux-x86_64.tar.gz](https://github.com/tborwi/tbor-fourtris/releases/latest/download/fourtris-linux-x86_64.tar.gz). Run `tar xzf fourtris-linux-x86_64.tar.gz && ./fourtris-linux/fourtris`. SDL3 is bundled; needs glibc 2.34 or newer (Ubuntu 22.04+, Debian 12, Fedora, Arch, SteamOS).
+
+Plug in controllers before or after starting; press A (or Enter) to join.
+
 | 4-player versus | Co-op pairs |
 |---|---|
 | ![Versus](docs/screenshots/versus.png) | ![Co-op pairs](docs/screenshots/coop-pairs.png) |

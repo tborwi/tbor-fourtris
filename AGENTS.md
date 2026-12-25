@@ -326,3 +326,6 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
 - 2026-12-25 (shift #1001): public **README.md** (features, modes, controls, rules, build, credits) + `docs/building.md`
   + `docs/screenshots/*.png` (9 shots from a clean clone of the public repo, so only the TREVOR face; title shot taken with
   `unshare -rn` so the upload QR, which encodes the LAN IP, is not drawn). Repo has no LICENSE yet (all rights reserved).
+- 2026-12-25 (shift #1002): **GitHub release v0.1.0** (fourtris-{linux,windows}-x86_64 + SHA256SUMS), built from a clean
+  clone (no `private/`, binaries scanned: no family names). README Download section links `releases/latest/download/...`,
+  so keep those asset names on future releases. Never upload `dist/` from ~/fourtris: that build includes the private faces.
