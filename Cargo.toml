@@ -1,0 +1,19 @@
+[package]
+name = "fourtris"
+version = "0.1.0"
+edition = "2021"
+description = "Fourtris: 4-player couch falling-blocks game (Tengen-style rules), native SDL3"
+publish = false
+
+[dependencies]
+# your own music (src/music.rs): MP3 decode
+minimp3 = "0.5"
+# pictures dropped in pictures/inbox (src/custom.rs -> pixelize.rs): PNG + JPEG decode
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

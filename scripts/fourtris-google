@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Fourtris Google sign-in helper (OAuth 2.0 device flow for TVs, no browser on the box).
+
+  fourtris-google check          exit 0 if a client is configured
+  fourtris-google start          -> user_code=..., url=..., device_code=..., interval=..., expires_in=...
+  fourtris-google poll CODE      -> status=pending | slow_down | ok (+ sub=..., name=...) | error (+ error=...)
+
+The player opens google.com/device on their phone and types the code. Only the account id (`sub`) and first
+name are used, to key the player's scores; tokens are thrown away. Client: a Google Cloud OAuth client of type
+"TVs and Limited Input devices", saved as ~/.config/fourtris/google-oauth.json (the downloaded JSON, or
+{"client_id": ..., "client_secret": ...}). Never printed, never in git.
+"""
+import base64
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "fourtris", "google-oauth.json")
+SCOPE = "openid profile"
+
+
+def client():
+    with open(CONF) as f:
+        j = json.load(f)
+    if "client_id" not in j:  # Google's download nests it under "installed" (or another single key)
+        j = next(v for v in j.values() if isinstance(v, dict) and "client_id" in v)
+    return j["client_id"], j.get("client_secret", "")
+
+
+def post(url, data):
+    req = urllib.request.Request(url, data=urllib.parse.urlencode(data).encode(), method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            return json.load(e)
+        except Exception:
+            return {"error": "http %d" % e.code}
+
+
+def out(**kv):
+    for k, v in kv.items():
+        print("%s=%s" % (k, str(v).replace("\n", " ")))
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    try:
+        cid, secret = client()
+    except Exception:
+        if cmd == "check":
+            sys.exit(1)
+        out(status="error", error="NOT SET UP")
+        return
+    if cmd == "check":
+        return
+    if cmd == "start":
+        r = post("https://oauth2.googleapis.com/device/code", {"client_id": cid, "scope": SCOPE})
+        if "user_code" not in r:
+            out(error=str(r.get("error", "NO CODE")).upper())
+            return
+        out(user_code=r["user_code"], url=r.get("verification_url", "https://www.google.com/device"),
+            device_code=r["device_code"], interval=r.get("interval", 5), expires_in=r.get("expires_in", 1800))
+    elif cmd == "poll" and len(sys.argv) > 2:
+        r = post("https://oauth2.googleapis.com/token", {
+            "client_id": cid, "client_secret": secret, "device_code": sys.argv[2],
+            "grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
+        err = r.get("error")
+        if err in ("authorization_pending", "slow_down"):
+            out(status="pending" if err == "authorization_pending" else "slow_down")
+        elif err:
+            out(status="error", error={"access_denied": "SIGN-IN DENIED", "expired_token": "CODE EXPIRED"}.get(err, str(err).upper()))
+        else:
+            part = r["id_token"].split(".")[1]
+            claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+            name = claims.get("given_name") or claims.get("name") or "PLAYER"
+            name = re.sub(r"[^A-Z0-9 ]", "", name.upper()).strip()[:12] or "PLAYER"
+            out(status="ok", sub=claims["sub"], name=name)
+    else:
+        print(__doc__)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()
