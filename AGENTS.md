@@ -323,3 +323,6 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
 - 2026-12-25 (shift #997): **repo made public.** Family photo faces moved to git-ignored `private/faces.rs` (+ `build.rs`
   stub, 44/44 tests with and without it), names scrubbed from the docs, history squashed to one commit (old history:
   `~/backups/tbor-fourtris-before-public-20261225.bundle` on tbor-ai, mode 600). Back up `private/` separately: it is not in git.
+- 2026-12-25 (shift #1001): public **README.md** (features, modes, controls, rules, build, credits) + `docs/building.md`
+  + `docs/screenshots/*.png` (9 shots from a clean clone of the public repo, so only the TREVOR face; title shot taken with
+  `unshare -rn` so the upload QR, which encodes the LAN IP, is not drawn). Repo has no LICENSE yet (all rights reserved).
