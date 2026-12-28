@@ -21,6 +21,7 @@ pub struct Row {
     pub grid: bool,
     pub drop_key: u8, // 0 up, 1 trigger, 2 both
     pub shadow: bool,
+    pub players: u8, // players in the round, tracked or not (0 = older line: worked out from the rows of that round)
 }
 
 #[derive(Clone, Default)]
@@ -42,6 +43,9 @@ pub struct Profile {
     pub shadow: bool,
     pub recent: Vec<u64>, // newest first, up to 5
     pub last: u64,
+    pub first: u64,              // unix time of the first round
+    pub solo_score: (u64, u64),  // best single-player score (not TIMED) and when
+    pub solo_lines: (u32, u64),  // most lines in a single-player round (not TIMED) and when
 }
 
 /// TIMED games score only line clears: their scores are not comparable with the other modes'.
@@ -84,7 +88,7 @@ fn clean(s: &str) -> String {
 
 fn line(r: &Row) -> String {
     format!(
-        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
         r.time,
         clean(&r.key),
         clean(&r.name),
@@ -99,7 +103,8 @@ fn line(r: &Row) -> String {
         r.auto_drop as u8,
         r.grid as u8,
         r.drop_key,
-        r.shadow as u8
+        r.shadow as u8,
+        r.players
     )
 }
 
@@ -124,6 +129,7 @@ fn parse(l: &str) -> Option<Row> {
         grid: f[12] == "1",
         drop_key: f.get(13).and_then(|v| v.parse().ok()).unwrap_or(2), // added 2026-12-22; older lines lack it (= BOTH)
         shadow: f.get(14) == Some(&"1"),                               // added 2026-12-23; older lines lack it (= off)
+        players: f.get(15).and_then(|v| v.parse().ok()).unwrap_or(0),  // added 2026-12-28; 0 = unknown
     })
 }
 
@@ -139,7 +145,10 @@ pub fn append(rows: &[Row]) {
 /// Profiles from the history, best score first. `session_start`: unix time this run began (session crowns).
 pub fn profiles_from(text: &str, session_start: u64) -> Vec<Profile> {
     let mut out: Vec<Profile> = vec![];
-    for r in text.lines().filter_map(parse) {
+    let rows: Vec<Row> = text.lines().filter_map(parse).collect();
+    for r in rows.iter() {
+        // older lines have no player count: a round's lines share its time and mode (untracked players count as none)
+        let players = if r.players > 0 { r.players as usize } else { rows.iter().filter(|o| o.time == r.time && o.mode == r.mode).count() };
         let i = match out.iter().position(|p| p.key == r.key) {
             Some(i) => i,
             None => {
@@ -173,6 +182,17 @@ pub fn profiles_from(text: &str, session_start: u64) -> Vec<Profile> {
         p.recent.insert(0, r.score);
         p.recent.truncate(5);
         p.last = r.time;
+        if p.first == 0 {
+            p.first = r.time;
+        }
+        if players == 1 && !is_timed(&r.mode) {
+            if r.score > p.solo_score.0 {
+                p.solo_score = (r.score, r.time);
+            }
+            if r.lines > p.solo_lines.0 {
+                p.solo_lines = (r.lines, r.time);
+            }
+        }
     }
     out.sort_by(|a, b| b.best.cmp(&a.best).then(b.best_timed.cmp(&a.best_timed)).then(b.last.cmp(&a.last)));
     out
@@ -204,6 +224,7 @@ mod tests {
             grid: false,
             drop_key: 2,
             shadow: false,
+            players: 0,
         }
     }
 
@@ -238,6 +259,21 @@ mod tests {
         let dog = &p[0];
         assert_eq!((dog.best, dog.best_timed), (500, 9000));
         assert_eq!((dog.best_in("VERSUS"), dog.best_in("TIMED BLITZ"), dog.best_in("TIMED BULLET")), (500, 9000, 0));
+    }
+
+    #[test]
+    fn solo_records_only_count_lone_rounds() {
+        let mut solo = row(300, "icon:DOG", 400, false, "RED");
+        solo.lines = 9;
+        let mut said = row(400, "icon:DOG", 9999, false, "RED");
+        said.players = 2; // new line: an untracked partner played too
+        let text: String = [row(100, "icon:DOG", 800, true, "RED"), row(100, "icon:CAT", 50, false, "RED"), solo, said]
+            .iter()
+            .map(line)
+            .collect();
+        let p = profiles_from(&text, 0);
+        let dog = p.iter().find(|x| x.key == "icon:DOG").unwrap();
+        assert_eq!((dog.solo_score, dog.solo_lines, dog.first), ((400, 300), (9, 300), 100));
     }
 
     #[test]

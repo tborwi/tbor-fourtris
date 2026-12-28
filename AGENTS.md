@@ -97,6 +97,13 @@ An original game: Tengen-style rules, its own 8-bit look, no art/music/name from
   **"TVs and Limited Input devices"** -> download the JSON to tbor-linux `~/.config/fourtris/google-oauth.json`
   (chmod 600, never in git). Until then the row says NOT SET UP. Set up and tested 2026-12-23 (client in its own Cloud project "Fourtris", so the consent screen says Fourtris; a client inside another project shows that project's app name).
 - **No setup options** on purpose (no start level, no starting garbage): every round starts at level 0.
+- **Attract mode (2026-12-28)**: the title left alone for 20 s (no button held) shows arcade-style high score pages,
+  8 s each, then back to the title; any button returns to the title (`Screen::Attract`, `draw_attract`,
+  `attract_pages`). Pages, top 10, current icon + name in each profile's last colour, gold/silver/bronze ranks:
+  **HIGH SCORES - 1 PLAYER** and **MOST LINES - 1 PLAYER** (best single-player round, not TIMED, with its local date),
+  **MOST CROWNS**, **MOST PLAY TIME** (lifetime totals). Single player = scores.tsv column 16 `players` (players in the
+  round, tracked or not; added 2026-12-28); older lines count the lines of that round (same time + mode), so an old round
+  with an untracked partner can count as solo. Empty pages are skipped; no profiles = no attract mode. `--attract --shot N`.
 - **Title screen**: an 8-bit medieval tower built from the seven piece shapes that drops in piece by piece
   (`src/art.rs` TOWER, generated and checked by `tools/tower.py`, which tiles the mask with real tetrominoes).
 - **Options**: COLORS = **OUTRUN** (synthwave sun + grid, neon blocks), **CLASSIC** (black sky, stars, grey brick,
@@ -330,3 +337,4 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
   clone (no `private/`, binaries scanned: no family names). README Download section links `releases/latest/download/...`,
   so keep those asset names on future releases. Never upload `dist/` from ~/fourtris: that build includes the private faces.
 - 2026-12-28 (shift #1076): **A pad waking from sleep no longer quits the game.** An 8BitDo pad that wakes (its dongle stops being "8BitDo IDLE") quit Fourtris to ES-DE within a second (seen 12-28 12:06, P1 waking mid-session; no crash, a clean quit before pad-exit had even opened the pad), most likely junk Select+Start in its first reports. Button presses from a pad in its first 600 ms after connecting are now ignored (`SETTLE`, `Ctrl::born`; keyboards exempt). Every quit now logs its reason (Select+Start + which pad and how long it was connected / Esc on title / SDL quit = SIGTERM from pad-exit or close-games) to `~/.local/state/fourtris-quit.log` on tbor-linux: check it if the game ever closes by itself again. 45 tests.
+- 2026-12-28: **Attract mode** high score pages on an idle title (see above); scores.tsv column 16 = players in the round. Checked live on the TV. 46 tests.

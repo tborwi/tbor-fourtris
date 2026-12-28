@@ -736,6 +736,7 @@ impl Settings {
 #[derive(Clone, Copy, PartialEq)]
 enum Screen {
     Title,
+    Attract, // title left alone: arcade-style high score pages until someone presses a button
     Scores,
     Options,
     Colors,   // Options > MY COLORS
@@ -1308,6 +1309,7 @@ impl App {
                 grid: seat.opts.grid,
                 drop_key: seat.opts.drop_key,
                 shadow: seat.opts.shadow,
+                players: m.players.len().min(255) as u8,
             });
         }
         if !rows.is_empty() {
@@ -1346,7 +1348,23 @@ impl App {
             return;
         }
         match self.screen {
-            Screen::Title => self.update_title(),
+            Screen::Title => {
+                if self.t >= ATTRACT_AFTER && self.ctrls.iter().all(|c| c.held() == 0) {
+                    self.stats = stats::load(self.session_start);
+                    if !self.stats.is_empty() {
+                        self.go(Screen::Attract);
+                        return;
+                    }
+                }
+                self.update_title()
+            }
+            Screen::Attract => {
+                // any button = back to the title (the press is used up, so it doesn't pick a menu item too)
+                let pages = ATTRACT_PAGE * attract_pages(&self.stats).len() as u32;
+                if self.ctrls.iter().any(|c| c.pressed != 0) || self.t >= pages {
+                    self.go(Screen::Title);
+                }
+            }
             Screen::Scores => {
                 let n = self.stats.len();
                 if self.any_pressed(B_UP).is_some() && self.opt > 0 {
@@ -2469,6 +2487,107 @@ fn draw_tag(g: &Gfx, sc: &Scheme, x: i32, y: i32, scale: i32, seat: &Seat, paint
 
 const SCORE_ROWS: usize = 12;
 
+/// Title idle this long (frames) -> high score pages, each shown ATTRACT_PAGE frames, then back to the title.
+const ATTRACT_AFTER: u32 = 20 * 60;
+const ATTRACT_PAGE: u32 = 8 * 60;
+const ATTRACT_ROWS: usize = 10;
+
+/// High score pages: title, then (value text, date or none, profile) best first. Empty pages are left out.
+type AttractPage<'a> = (&'static str, Vec<(String, Option<u64>, &'a stats::Profile)>);
+
+fn attract_pages(stats: &[stats::Profile]) -> Vec<AttractPage<'_>> {
+    fn page<'a>(title: &'static str, mut v: Vec<(u64, String, Option<u64>, &'a stats::Profile)>) -> AttractPage<'a> {
+        v.retain(|x| x.0 > 0);
+        v.sort_by(|a, b| b.0.cmp(&a.0).then(a.2.cmp(&b.2)));
+        (title, v.into_iter().take(ATTRACT_ROWS).map(|x| (x.1, x.2, x.3)).collect())
+    }
+    let pages = vec![
+        page("HIGH SCORES - 1 PLAYER", stats.iter().map(|p| (p.solo_score.0, format!("{:07}", p.solo_score.0), Some(p.solo_score.1), p)).collect()),
+        page("MOST LINES - 1 PLAYER", stats.iter().map(|p| (p.solo_lines.0 as u64, format!("{} LINES", p.solo_lines.0), Some(p.solo_lines.1), p)).collect()),
+        page("MOST CROWNS", stats.iter().map(|p| (p.crowns as u64, format!("{} ^", p.crowns), None, p)).collect()),
+        page("MOST PLAY TIME", stats.iter().map(|p| (p.frames, play_time(p.frames), None, p)).collect()),
+    ];
+    pages.into_iter().filter(|p| !p.1.is_empty()).collect()
+}
+
+fn play_time(frames: u64) -> String {
+    let m = (frames + 1800) / 3600;
+    if m >= 60 { format!("{}H {:02}M", m / 60, m % 60) } else { format!("{} MIN", m) }
+}
+
+/// The machine's UTC offset in seconds (`date +%z`, read once; 0 if that fails, e.g. on Windows).
+fn utc_offset() -> i64 {
+    static OFF: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    *OFF.get_or_init(|| {
+        let out = std::process::Command::new("date").arg("+%z").output().ok();
+        let z = out.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+        let n: i64 = z.get(1..).and_then(|v| v.parse().ok()).unwrap_or(0);
+        let secs = (n / 100) * 3600 + (n % 100) * 60;
+        if z.starts_with('-') { -secs } else { secs }
+    })
+}
+
+/// Unix seconds -> local "12/28/26".
+fn date_text(t: u64) -> String {
+    let days = (t as i64 + utc_offset()).div_euclid(86400);
+    // civil from days (Howard Hinnant)
+    let z = days + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + (m <= 2) as i64;
+    format!("{:02}/{:02}/{:02}", m, d, y % 100)
+}
+
+/// Attract mode: one arcade high score table at a time, flashing title, rank colours, "PRESS START".
+fn draw_attract(g: &Gfx, app: &App) {
+    let sc = app.scheme();
+    g.background(sc, app.t, LW / 2);
+    let pages = attract_pages(&app.stats);
+    if pages.is_empty() {
+        return;
+    }
+    let (title, rows) = &pages[(app.t / ATTRACT_PAGE) as usize % pages.len()];
+    let tc = if (app.t / 20) % 2 == 0 { sc.accent } else { sc.text };
+    g.textc(title, LW / 2, 22, 3, tc);
+    g.texts("RANK", 60, 62, 1, sc.dim);
+    g.texts("NAME", 138, 62, 1, sc.dim);
+    let dated = rows.iter().any(|r| r.1.is_some());
+    g.texts(if dated { "SCORE" } else { "TOTAL" }, 300, 62, 1, sc.dim);
+    if dated {
+        g.texts("DATE", 400, 62, 1, sc.dim);
+    }
+    let rank_c: [Rgb; 3] = [(255, 215, 0), (200, 200, 210), (205, 127, 50)];
+    let ords = ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"];
+    let page_t = app.t % ATTRACT_PAGE;
+    for (i, (val, when, p)) in rows.iter().enumerate() {
+        // rows appear one by one, bottom rank first, like the cabinets
+        if page_t < (rows.len() - i) as u32 * 6 {
+            continue;
+        }
+        let y = 80 + i as i32 * 24;
+        let paint = choice_by_name(sc, &p.color).map_or(Paint::Solid(0), |c| choice(sc, c).1);
+        let rc = rank_c.get(i).copied().unwrap_or(sc.text);
+        g.texts(ords[i], 60, y, 2, rc);
+        if let Some(ic) = icon_index(&p.icon) {
+            g.icon(114, y - 4, 1, ic, paint, sc);
+        }
+        let name: String = p.name.chars().take(12).collect();
+        g.texts(&name, 138, y, 2, pal(sc, paint.main()));
+        g.texts(val, 300, y, 2, rc);
+        if let Some(t) = when {
+            g.texts(&date_text(*t), 400, y, 2, sc.dim);
+        }
+    }
+    if (app.t / 30) % 2 == 0 {
+        g.textc("PRESS START", LW / 2, 334, 2, sc.text);
+    }
+}
+
 /// Scoreboard (title menu): every tracked player (icon or Google), best first, in their last colours.
 fn draw_scores(g: &Gfx, app: &App) {
     let sc = app.scheme();
@@ -2809,6 +2928,7 @@ fn draw(g: &Gfx, app: &App) {
     }
     match app.screen {
         Screen::Title => draw_title(g, app),
+        Screen::Attract => draw_attract(g, app),
         Screen::Options => draw_options(g, app),
         Screen::Colors => extras::draw_colors(g, app),
         Screen::Emoji => extras::draw_emoji(g, app),
@@ -3189,6 +3309,9 @@ fn main() {
     }
     if has("--scores") {
         app.screen = Screen::Scores;
+    }
+    if has("--attract") {
+        app.screen = Screen::Attract; // with --shot N: N / 480 = which page
     }
     if has("--paused") {
         app.screen = Screen::Paused; // with --preview: the pause box
