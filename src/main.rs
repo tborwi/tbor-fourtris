@@ -47,7 +47,7 @@ const B_DROP: u16 = 8192; // keyboard Space: the drop key in game (Up rotates on
 
 // ---------------------------------------------------------------- controllers
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum Src {
     Pad(u32),
     Joy(u32), // a controller SDL has no gamepad mapping for: raw buttons/hat/axes, generic layout
@@ -180,11 +180,16 @@ struct Ctrl {
     pressed: u16, // latched presses since the last game tick: a tap shorter than a frame is never lost
     trig: [u8; 2], // left/right trigger, 0..255
     keys: Vec<(u32, u16)>, // keyboard: keys held now and the button each one pressed (released by the same key)
+    born: std::time::Instant, // when it connected: a pad waking from sleep reports junk presses for a moment
 }
+
+/// Button presses in the first moments after a pad (re)connects are ignored: an 8BitDo pad waking from sleep can
+/// report Select+Start in its first reports, which quit the game to ES-DE (2026-12-28).
+const SETTLE: std::time::Duration = std::time::Duration::from_millis(600);
 
 impl Ctrl {
     fn new(src: Src, kind: Kind, pad: *mut Gamepad, joy: *mut std::ffi::c_void) -> Ctrl {
-        Ctrl { src, kind, pad, joy, connected: true, btn: 0, stick: 0, pressed: 0, trig: [0, 0], keys: vec![] }
+        Ctrl { src, kind, pad, joy, connected: true, btn: 0, stick: 0, pressed: 0, trig: [0, 0], keys: vec![], born: std::time::Instant::now() }
     }
     fn rumble(&self, lo: u16, hi: u16, ms: u32) {
         unsafe {
@@ -240,6 +245,9 @@ impl Ctrl {
         }
     }
     fn press(&mut self, bit: u16, down: bool) {
+        if down && !matches!(self.src, Src::Key(_)) && self.born.elapsed() < SETTLE {
+            return;
+        }
         if down {
             if self.btn & bit == 0 {
                 self.pressed |= bit;
@@ -1332,7 +1340,8 @@ impl App {
             *f = f.saturating_sub(1);
         }
         // Select + Start anywhere: quit to the TV menu
-        if self.ctrls.iter().any(|c| c.held() & B_SELECT != 0 && c.pressed & B_START != 0) {
+        if let Some(c) = self.ctrls.iter().find(|c| c.held() & B_SELECT != 0 && c.pressed & B_START != 0) {
+            quit_log(&format!("Select+Start on {:?} (connected {} ms)", c.src, c.born.elapsed().as_millis()));
             self.quit = true;
             return;
         }
@@ -2839,6 +2848,18 @@ fn joy_bit(b: u8) -> u16 {
 }
 
 /// A controller is going away: if it belongs to a player in a round, that round pauses (`App::lost`).
+/// Why the game quit, one line per quit in ~/.local/state/fourtris-quit.log (2026-12-28: finding unexplained quits).
+fn quit_log(why: &str) {
+    use std::io::Write;
+    let Some(home) = std::env::var_os("HOME") else { return };
+    let dir = std::path::Path::new(&home).join(".local/state");
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("fourtris-quit.log")) {
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let _ = writeln!(f, "{t} {why}");
+    }
+}
+
 fn lost_ctrl(app: &mut App, src: Src) {
     let Some(ci) = app.ctrls.iter().position(|c| c.src == src && c.connected) else { return };
     let in_round = matches!(app.screen, Screen::Play | Screen::Countdown);
@@ -2849,7 +2870,10 @@ fn lost_ctrl(app: &mut App, src: Src) {
 
 fn handle_event(app: &mut App, ev: &Event) {
     match ev.kind() {
-        EVENT_QUIT => app.quit = true,
+        EVENT_QUIT => {
+            quit_log("SDL quit event (window closed or SIGTERM, e.g. pad-exit / close-games)");
+            app.quit = true
+        }
         EVENT_KEY_DOWN | EVENT_KEY_UP => {
             let down = ev.kind() == EVENT_KEY_DOWN;
             if ev.key_repeat() {
@@ -2867,6 +2891,7 @@ fn handle_event(app: &mut App, ev: &Event) {
             let key = if sc == SC_ESCAPE {
                 match app.screen {
                     Screen::Title => {
+                        quit_log("Esc on the title");
                         app.quit = true;
                         return;
                     }
@@ -3318,8 +3343,21 @@ mod tests {
         assert!(i.up_pressed && i.trigger == 255 && !i.a, "Space drops (tap and hold)");
         // a pad's Up is still the drop
         let mut p = Ctrl::new(Src::Pad(1), Kind::Xbox, null_mut(), null_mut());
+        p.born -= SETTLE;
         p.press(B_UP, true);
         assert!(p.input().up_pressed && !p.input().a);
+    }
+
+    #[test]
+    fn a_pad_waking_up_cannot_press_for_a_moment() {
+        // 8BitDo pads waking from sleep can report Select+Start at once: that quit the game (2026-12-28)
+        let mut p = Ctrl::new(Src::Pad(2), Kind::Xbox, null_mut(), null_mut());
+        p.press(B_SELECT, true);
+        p.press(B_START, true);
+        assert!(p.held() == 0 && p.pressed == 0);
+        p.born -= SETTLE;
+        p.press(B_START, true);
+        assert!(p.held() & B_START != 0 && p.pressed & B_START != 0);
     }
 
     #[test]
