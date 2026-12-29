@@ -244,6 +244,7 @@ pub struct Player {
     pub soft_t: u8,
     pub soft_ok: bool, // Down was pressed during this piece (never carries over)
     pub prev_down: bool,
+    pub kid: bool,       // option KID MODE: gravity at half speed (twice the frames per row; soft drop unchanged)
     pub auto_drop: bool, // option: Up drops to the floor, triggers drop by pressure
     pub auto_fall: bool, // this piece is auto-dropping
     pub auto_acc: u8,
@@ -396,6 +397,7 @@ impl Match {
                     soft_t: 0,
                     soft_ok: false,
                     prev_down: false,
+                    kid: false,
                     auto_drop: false,
                     auto_fall: false,
                     auto_acc: 0,
@@ -590,7 +592,7 @@ impl Match {
         let wi = self.players[pi].well;
         let sp = speed(self.wells[wi].level(), y, self.wells[wi].coop);
         let p = &mut self.players[pi];
-        p.grav = sp;
+        p.grav = if p.kid { sp.saturating_mul(2) } else { sp };
         if sp < p.soft_delay {
             p.soft_delay = sp;
         }
@@ -1093,6 +1095,15 @@ mod tests {
                 assert_eq!(got, want, "cart kind {} index {}", ck, i);
             }
         }
+    }
+
+    #[test]
+    fn kid_mode_halves_gravity() {
+        let mut m = Match::new(&[vec![0], vec![0]], false, 42);
+        m.players[1].kid = true;
+        m.reload(0, 5);
+        m.reload(1, 5);
+        assert_eq!(m.players[1].grav as u16, m.players[0].grav as u16 * 2);
     }
 
     #[test]

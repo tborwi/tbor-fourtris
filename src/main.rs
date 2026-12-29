@@ -901,6 +901,7 @@ struct PlayerOpts {
     auto_drop: bool,
     grid: bool,   // dotted vertical column lines in this player's well
     drop_key: u8, // (below)
+    kid: bool,    // KID MODE: pieces fall at half speed (not saved; per session)
     shadow: bool, // outline where the falling piece will land // auto-drop key: DROP_UP, DROP_TRIGGER (either trigger, harder = faster) or DROP_BOTH
 }
 
@@ -910,16 +911,17 @@ const DROP_BOTH: u8 = 2;
 
 impl Default for PlayerOpts {
     fn default() -> Self {
-        PlayerOpts { auto_drop: false, grid: false, drop_key: DROP_BOTH, shadow: false }
+        PlayerOpts { auto_drop: false, grid: false, drop_key: DROP_BOTH, shadow: false, kid: false }
     }
 }
 
 /// Per-player options: (panel name, values, lobby-card tag per value ("" = no tag)).
-const PLAYER_OPTS: [(&str, &[&str], &[&str]); 4] = [
+const PLAYER_OPTS: [(&str, &[&str], &[&str]); 5] = [
     ("AUTO-DROP", &["OFF", "ON"], &["", "AUTO-DROP"]),
     ("GRID", &["OFF", "ON"], &["", "GRID"]),
     ("DROP KEY", &["UP", "TRIGGER", "BOTH"], &["UP", "TRIG", ""]),
     ("SHADOW", &["OFF", "ON"], &["", "SHADOW"]),
+    ("KID MODE", &["OFF", "ON"], &["", "KID"]),
 ];
 
 impl PlayerOpts {
@@ -930,6 +932,7 @@ impl PlayerOpts {
             1 => self.grid as usize,
             2 => self.drop_key as usize,
             3 => self.shadow as usize,
+            4 => self.kid as usize,
             _ => 0,
         }
     }
@@ -942,6 +945,7 @@ impl PlayerOpts {
             1 => self.grid = v == 1,
             2 => self.drop_key = v as u8,
             3 => self.shadow = v == 1,
+            4 => self.kid = v == 1,
             _ => {}
         }
     }
@@ -1736,6 +1740,7 @@ impl App {
         if let Some(m) = self.m.as_mut() {
             for (pi, &si) in self.seat_of.iter().enumerate() {
                 m.players[pi].auto_drop = self.seats[si].opts.auto_drop;
+                m.players[pi].kid = self.seats[si].opts.kid;
                 m.players[pi].paint = choice(&SCHEMES[self.settings.scheme], self.seats[si].color as usize).1;
             }
         }
@@ -3277,7 +3282,7 @@ fn main() {
                 ready: !has("--unready"), // --unready: cards show their prompts
                 num: k + 1,
                 crowns: k as u32,
-                opts: PlayerOpts { auto_drop: k % 2 == 1, grid: k == 0 || k == 3, drop_key: (k % 3) as u8, shadow: k == 0 || k == 2 },
+                opts: PlayerOpts { auto_drop: k % 2 == 1, grid: k == 0 || k == 3, drop_key: (k % 3) as u8, shadow: k == 0 || k == 2, kid: false },
                 menu: None,
                 pick: None,
                 icon: Some(std::env::var("FOURTRIS_PREVIEW_ICONS").ok().and_then(|v| v.split(',').nth(k as usize).and_then(|x| x.trim().parse().ok())).unwrap_or(k as usize * 7) % icon_count()),

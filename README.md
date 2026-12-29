@@ -41,7 +41,7 @@ Plug in controllers before or after starting; press A (or Enter) to join.
 - **Scoreboard**: best score, games played, crowns, minutes played and recent scores for every profile.
 - **29+ block colours**, including per-piece classic colours, team stripes, pastels and your own two-colour mixes.
   Three themes: Outrun, Classic and Black.
-- **Per-player options**: auto-drop (Up or pressure-sensitive trigger), a landing shadow and a column grid.
+- **Per-player options**: auto-drop (Up or pressure-sensitive trigger), a landing shadow, a column grid and KID MODE (that player's pieces fall at half speed).
 - **Your own music**: drop MP3s in the music folder or upload them from a phone. Three original chiptunes come with the game.
 - **Controllers**: any SDL-mapped pad (Xbox, PlayStation, Switch, 8BitDo, GameCube, Steam...). On-screen prompts
   match each pad's own button names, and there is rumble on line clears and a raw-joystick fallback.

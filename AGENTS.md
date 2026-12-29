@@ -57,6 +57,8 @@ An original game: Tengen-style rules, its own 8-bit look, no art/music/name from
       zone) before it drops the next one** (`trig_armed`).
     - Locking from Up, or from a trigger at >= 1 row/frame, scores like a full-speed soft drop (d = 2). Holding Home turns
       the trigger off (Home + trigger = TV volume via pad-remote). **Down is always the cart's soft drop.**
+  - **KID MODE** (off by default, not saved; 2026-12-29): that player's pieces fall at half speed (gravity frames per
+    row doubled in `Match::reload`, `Player::kid`); soft drop, auto-drop and trigger speeds unchanged. Lobby card tag "KID".
   - **GRID** (off by default): dotted vertical lines between the columns of your well (a shared well shows them if any
     of its players has GRID on).
   - **SHADOW** (off by default, 2026-12-23): an outline in your piece's colours (faint fill) where the falling piece
@@ -338,3 +340,4 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
   so keep those asset names on future releases. Never upload `dist/` from ~/fourtris: that build includes the private faces.
 - 2026-12-28 (shift #1076): **A pad waking from sleep no longer quits the game.** An 8BitDo pad that wakes (its dongle stops being "8BitDo IDLE") quit Fourtris to ES-DE within a second (seen 12-28 12:06, P1 waking mid-session; no crash, a clean quit before pad-exit had even opened the pad), most likely junk Select+Start in its first reports. Button presses from a pad in its first 600 ms after connecting are now ignored (`SETTLE`, `Ctrl::born`; keyboards exempt). Every quit now logs its reason (Select+Start + which pad and how long it was connected / Esc on title / SDL quit = SIGTERM from pad-exit or close-games) to `~/.local/state/fourtris-quit.log` on tbor-linux: check it if the game ever closes by itself again. 45 tests.
 - 2026-12-28: **Attract mode** high score pages on an idle title (see above); scores.tsv column 16 = players in the round. Checked live on the TV. 46 tests.
+- 2026-12-29: KID MODE player option (half-speed gravity). v0.2.0 released (Linux + Windows), 47 tests.
