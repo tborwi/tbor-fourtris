@@ -39,7 +39,7 @@ Plug in controllers before or after starting; press A (or Enter) to join.
   Each profile keeps its colour, options and score history. Optional Google sign-in uses the TV device flow, and only
   the account id and first name are kept.
 - **Scoreboard**: best score, games played, crowns, minutes played and recent scores for every profile.
-- **29+ block colours**, including per-piece classic colours, team stripes, pastels and your own two-colour mixes.
+- **30+ block colours**, including per-piece classic colours, team stripes, pastels and your own two-colour mixes.
   Three themes: Outrun, Classic and Black.
 - **Per-player options**: auto-drop (Up or pressure-sensitive trigger), a landing shadow, a column grid and KID MODE (that player's pieces fall at half speed).
 - **Your own music**: drop MP3s in the music folder or upload them from a phone. Three original chiptunes come with the game.

@@ -65,10 +65,10 @@ An original game: Tengen-style rules, its own 8-bit look, no art/music/name from
   - **SHADOW** (off by default, 2026-12-23): an outline in your piece's colours (faint fill) where the falling piece
     will land if dropped now. Stack and floor only (partners' moving pieces are ignored); `Match::landing()`. Saved per
     profile like the others (players.tsv column 7, scores.tsv column 15; older lines = off). When everyone is ready it starts after 1 s (late joiners can still press A).
-- **Block colours** (lobby Up/Down, unique per player; 29 choices): the scheme's own 8, then `art::SKINS`:
+- **Block colours** (lobby Up/Down, unique per player; 30 choices): the scheme's own 8, then `art::SKINS`:
   patterns **CLASSIC** (the well-known colour per piece kind: I cyan, O yellow, T purple, L orange, J blue, S green,
   Z red), **PACKERS** (green, every other block gold), **BREWERS** (navy, every other block gold), **RASTA**
-  (red/gold/green), **RAINBOW**, **PASTEL MIX**; pastel pink/peach/yellow/mint/blue/purple; magenta, lime, teal,
+  (red/gold/green), **RAINBOW**, **PASTEL MIX**, **EURIMER** (purple #B366FF / pink #FF66FF stripes, a player's MY COLORS mix made built-in 2026-12-29); pastel pink/peach/yellow/mint/blue/purple; magenta, lime, teal,
   navy, brown, maroon, gold, silver, white. `game::Paint` = Solid / Stripes (colour by (x + y) inside the piece's box,
   so 2 colours = a checkerboard) / ByKind; locked cells store the palette index + 1 (0..7 scheme, 8.. `art::EXTRA`).
   Team colours are lifted a little from the official hex (#203731, #12284B) so they show on the black/purple wells.

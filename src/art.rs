@@ -114,7 +114,7 @@ pub struct Scheme {
 // ---------------------------------------------------------------- block colours beyond the scheme's own 8
 // Palette index = 0..7 the scheme's blocks, 8 + i = EXTRA[i] (the same in every scheme).
 
-pub const EXTRA: [Rgb; 29] = [
+pub const EXTRA: [Rgb; 31] = [
     (255, 182, 213), // 8  pastel pink
     (255, 205, 170), // 9  pastel peach
     (255, 240, 150), // 10 pastel yellow
@@ -144,6 +144,8 @@ pub const EXTRA: [Rgb; 29] = [
     (255, 182, 18),  // 34 Packers gold (#FFB612)
     (50, 90, 170),   // 35 Brewers navy (#12284B, lifted)
     (255, 197, 47),  // 36 Brewers gold (#FFC52F)
+    (179, 102, 255), // 37 Eurimer purple (#B366FF)
+    (255, 102, 255), // 38 Eurimer pink (#FF66FF)
 ];
 
 use crate::game::Paint;
@@ -153,13 +155,14 @@ const fn st2(a: u8, b: u8) -> Paint {
 }
 
 /// Colour choices after the scheme's own 8 (lobby Up/Down). Patterns first, then pastels, then more solids.
-pub const SKINS: [(&str, Paint); 21] = [
+pub const SKINS: [(&str, Paint); 22] = [
     ("CLASSIC", Paint::ByKind([23, 24, 25, 29, 28, 26, 27])), // the well-known colour per piece
     ("PACKERS", st2(33, 34)),                                // green, every other block gold
     ("BREWERS", st2(35, 36)),                                // navy, every other block gold
     ("RASTA", Paint::Stripes([30, 31, 32, 0, 0, 0], 3)),
     ("RAINBOW", Paint::Stripes([27, 29, 24, 26, 28, 25], 6)),
     ("PASTEL MIX", Paint::Stripes([8, 9, 10, 11, 12, 13], 6)),
+    ("EURIMER", st2(37, 38)),                                // purple, every other block pink (a player's own MY COLORS mix, made built-in)
     ("PASTEL PINK", Paint::Solid(8)),
     ("PASTEL PEACH", Paint::Solid(9)),
     ("PASTEL YELLOW", Paint::Solid(10)),
