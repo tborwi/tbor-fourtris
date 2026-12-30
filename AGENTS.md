@@ -349,3 +349,11 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
   wordmark); install.sh writes the tile to `~/Games/Fourtris/` and removes the old Apps & TV one.
 - 2026-12-29 (shift #1102): **EURIMER** built-in colour (purple/pink stripes, EXTRA 37/38) from the player's MY COLORS entry; the duplicate custom entry removed from tbor-linux colors.tsv (backup colors.tsv.bak-20261229-2252). Screenshot docs/screenshots/eurimer.png. **v0.3.0 released** (clean clone, binaries scanned), 47 tests.
 - 2026-12-29: crowns shown as `^N` at 10+. **v0.4.0 released** (clean clone, binaries scanned), 47 tests.
+- 2026-12-30: **Hub support** (optional; `src/hub.rs`). With a `hub.txt` (`url=`, `key=`) in the config folder or next to
+  the game, Fourtris sends its scores.tsv to a score hub at start and after every round (the hub keeps each line once),
+  fetches the other installs' rounds into `hub-scores.tsv` (read by `stats::load`, so SCOREBOARD and attract pages are
+  pooled), and does Google sign-in through the hub (`/v1/google/*`, same key=value output as `fourtris-google`), so a
+  hub install needs neither an OAuth client nor Python, and Windows can sign in too. Uses the system `curl`
+  (Linux, Windows 10+); no new crate. No hub.txt = as before. The hub server and its setup live in a separate private
+  repo (see the house KB). `scripts/family-build.sh "<name>"` makes a private build (faces + hub.txt) for one install
+  in `dist/family/`; never publish those. 47 tests.

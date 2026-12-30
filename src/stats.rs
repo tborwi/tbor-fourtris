@@ -199,7 +199,14 @@ pub fn profiles_from(text: &str, session_start: u64) -> Vec<Profile> {
 }
 
 pub fn load(session_start: u64) -> Vec<Profile> {
-    let text = path().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    let mut text = path().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    // Other houses' rounds from Fourtris Hub (hub.rs), if this install has one.
+    if let Some(h) = crate::hub::cache_path().and_then(|p| std::fs::read_to_string(p).ok()) {
+        if !text.is_empty() && !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str(&h);
+    }
     profiles_from(&text, session_start)
 }
 

@@ -10,6 +10,7 @@ mod custom;
 mod extras;
 mod faces;
 mod game;
+mod hub;
 mod music;
 mod pixelize;
 mod sdl;
@@ -853,6 +854,9 @@ fn google_conf() -> Option<std::path::PathBuf> {
 
 /// The sign-in helper, if a Google client is configured.
 fn google_helper() -> Option<String> {
+    if hub::conf().is_some() {
+        return Some("hub".to_string()); // Fourtris Hub does the sign-in (hub.rs)
+    }
     google_conf().filter(|p| p.exists())?;
     let h = std::env::var("FOURTRIS_GOOGLE").ok().filter(|p| !p.is_empty()).or_else(|| {
         let exe = std::env::current_exe().ok()?;
@@ -863,6 +867,9 @@ fn google_helper() -> Option<String> {
 }
 
 fn spawn_helper(args: &[&str]) -> Option<std::process::Child> {
+    if hub::conf().is_some() {
+        return hub::google(args);
+    }
     std::process::Command::new(google_helper()?)
         .args(args)
         .stdout(std::process::Stdio::piped())
@@ -1319,6 +1326,7 @@ impl App {
         if !rows.is_empty() {
             stats::append(&rows);
             self.stats = stats::load(self.session_start);
+            hub::sync();
         }
     }
 
@@ -1339,6 +1347,9 @@ impl App {
     }
 
     fn update(&mut self) {
+        if hub::take_dirty() {
+            self.stats = stats::load(self.session_start); // pooled rounds from other houses arrived
+        }
         self.t += 1;
         self.clock += 1;
         self.tick_google();
@@ -3199,6 +3210,7 @@ fn main() {
     custom::load();
     if !has("--shot") {
         upload::start();
+        hub::sync(); // Fourtris Hub: share + fetch pooled scores (no hub.txt = nothing)
     }
     let music = if has("--no-music") { None } else { music::Music::start(settings.music.clone()) };
     let mut app = App {
