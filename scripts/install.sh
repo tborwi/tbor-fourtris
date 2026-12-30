@@ -3,7 +3,8 @@
 #   1. rsync this repo to tbor-linux:~/src/fourtris (no target/, no .git)
 #   2. cargo test + cargo build --release there (needs Rust on tbor-linux: pacman rust, or rustup in ~/.cargo)
 #   3. install ~/.local/bin/fourtris + ~/.local/bin/fourtris-music
-#   4. ES-DE tile ~/ES-DE/tiles/Fourtris.tile (Apps & TV), and add fourtris to close-games / pad-exit
+#   4. ES-DE tile ~/Games/Fourtris/Fourtris.tile (Fourtris is its own ES-DE system since 2026-12-29; was Apps & TV),
+#      and add fourtris to close-games / pad-exit
 # Re-run after every change. Nothing here needs root.
 set -euo pipefail
 HOST=${HOST:-tbor-linux}
@@ -24,7 +25,9 @@ if [ ! -e ~/.config/fourtris/music/.builtin-2026-12-23 ]; then
 fi
 rm -f ~/.local/bin/fourtris-music  # the Wall-E Game Soundtrack hook, removed 2026-12-23 (own MP3s now)
 install -Dm755 scripts/fourtris-google ~/.local/bin/fourtris-google
-printf '%s\n' "$HOME/.local/bin/fourtris" > ~/ES-DE/tiles/Fourtris.tile
+mkdir -p ~/Games/Fourtris
+printf '%s\n' "$HOME/.local/bin/fourtris" > ~/Games/Fourtris/Fourtris.tile
+rm -f ~/ES-DE/tiles/Fourtris.tile   # old place (Apps & TV) before 2026-12-29
 # one game at a time: close-games and the Select+Start watcher know about fourtris
 if ! grep -q fourtris ~/bin/close-games; then
   cp ~/bin/close-games ~/bin/close-games.bak-$(date +%Y%m%d-%H%M)-fourtris

@@ -1,7 +1,8 @@
 # fourtris — "Fourtris" (4-player couch falling-blocks game, tbor-linux TV)
 
 **Repo:** tborwi/tbor-fourtris (**public** since 2026-12-25; keep family names/photos/house details out of it). Native Rust + SDL3 (hand-written SDL3 bindings in `src/sdl.rs`; crates only minimp3 + image since 2026-12-23),
-built and run on **tbor-linux** (Living Room TV box), launched from the ES-DE tile **Apps & TV > Fourtris**.
+built and run on **tbor-linux** (Living Room TV box), launched from its own top-level ES-DE system **Fourtris** (next to
+Favorites and NES, with its own carousel art; since 2026-12-29, was the tile Apps & TV > Fourtris).
 An original game: Tengen-style rules, its own 8-bit look, no art/music/name from any existing game.
 
 ## What it is
@@ -205,7 +206,8 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
 
 ## Build / install
 - `scripts/install.sh` (run on tbor-ai): rsync to tbor-linux `~/src/fourtris`, `cargo test` + `cargo build --release`
-  there, installs `~/.local/bin/fourtris` (and removes the old fourtris-music), writes `~/ES-DE/tiles/Fourtris.tile`, adds fourtris to
+  there, installs `~/.local/bin/fourtris` (and removes the old fourtris-music), writes `~/Games/Fourtris/Fourtris.tile` (ES-DE system
+  `fourtris`; its system entry and art come from tbor-linux's `src/esde-systems`), adds fourtris to
   `~/bin/close-games` and `~/bin/pad-exit` (with .bak copies). Restart ES-DE to see the tile.
 - **Windows**: `bash scripts/build-windows.sh` on tbor-ai -> `dist/fourtris-windows.zip` (unzip, run fourtris.exe; Docker
   cross-build + tests under Wine, see the 2026-12-22 #939 log line). Bump `ARG SDL` in `tools/windows/Dockerfile` with
@@ -217,7 +219,7 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
   Arch). The tbor-linux build itself needs glibc 2.39 and CachyOS's SDL3 2.43, so it is not for sharing. Build output in
   `target-linux/` (git-ignored). Bump `ARG SDL` with the Windows one.
 - Rust on tbor-linux = Arch package `rust` (1.100.1, installed 2026-12-22 by pacman); SDL3 3.4.22.
-- ES-DE cover: `~/ES-DE/downloaded_media/steam/covers/Fourtris.png` (a title-screen screenshot).
+- ES-DE cover: `~/ES-DE/downloaded_media/fourtris/covers/Fourtris.png` (a title-screen screenshot; was under steam/ before 2026-12-29).
 - The TV output runs at **1080p 144 Hz**, so the game uses the fixed 60 Hz tick and redraws at 144 Hz (the one-tick-per-frame
   path only kicks in on a 59-61 Hz display).
 - Smoke test over SSH without touching the soundtrack: `source ~/bin/tv-env.sh; timeout 20 ~/.local/bin/fourtris --no-music &`
@@ -341,3 +343,5 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
 - 2026-12-28 (shift #1076): **A pad waking from sleep no longer quits the game.** An 8BitDo pad that wakes (its dongle stops being "8BitDo IDLE") quit Fourtris to ES-DE within a second (seen 12-28 12:06, P1 waking mid-session; no crash, a clean quit before pad-exit had even opened the pad), most likely junk Select+Start in its first reports. Button presses from a pad in its first 600 ms after connecting are now ignored (`SETTLE`, `Ctrl::born`; keyboards exempt). Every quit now logs its reason (Select+Start + which pad and how long it was connected / Esc on title / SDL quit = SIGTERM from pad-exit or close-games) to `~/.local/state/fourtris-quit.log` on tbor-linux: check it if the game ever closes by itself again. 45 tests.
 - 2026-12-28: **Attract mode** high score pages on an idle title (see above); scores.tsv column 16 = players in the round. Checked live on the TV. 46 tests.
 - 2026-12-29: KID MODE player option (half-speed gravity). v0.2.0 released (Linux + Windows), 47 tests.
+- 2026-12-29: **Fourtris is its own ES-DE system** on the TV box (top level, own carousel art drawn from the title tower and
+  wordmark); install.sh writes the tile to `~/Games/Fourtris/` and removes the old Apps & TV one.
