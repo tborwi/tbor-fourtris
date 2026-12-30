@@ -2307,7 +2307,7 @@ fn draw_lobby(g: &Gfx, app: &App) {
                 g.textc(&format!("{}: {}", bn(B_Y), name), x + w / 2, y + 120, 1, pc);
                 g.textc("< SCREEN >", x + w / 2, y + 138, 1, sc.dim);
                 if s.crowns > 0 {
-                    g.textc(&"^".repeat(s.crowns.min(10) as usize), x + w / 2, y + 160, 2, sc.accent);
+                    g.textc(&crown_str(s.crowns, 10), x + w / 2, y + 160, 2, sc.accent);
                 }
                 let on: Vec<&str> = PLAYER_OPTS.iter().enumerate().map(|(i, o)| o.2[s.opts.get(i)]).filter(|t| !t.is_empty()).collect();
                 if !on.is_empty() {
@@ -2645,7 +2645,7 @@ fn game_clock(m: &game::Match, sc: &Scheme) -> Option<(String, Rgb)> {
 fn draw_side_panel(g: &Gfx, sc: &Scheme, x: i32, top: i32, seat: &Seat, p: &game::Player, level: u8, clock: &Option<(String, Rgb)>) {
     draw_tag(g, sc, x, top, 2, seat, p.paint, false);
     if seat.crowns > 0 {
-        g.texts(&"^".repeat(seat.crowns.min(8) as usize), x, top + 22, 1, sc.accent);
+        g.texts(&crown_str(seat.crowns, 8), x, top + 22, 1, sc.accent);
     }
     g.texts("SCORE", x, top + 34, 1, sc.dim);
     g.texts(&format!("{:07}", p.score.min(9_999_999)), x, top + 44, 1, sc.text);
@@ -2677,7 +2677,7 @@ fn draw_top_header(g: &Gfx, sc: &Scheme, wx: i32, ww: i32, seat: &Seat, p: &game
     let (tx, lx) = if seat.icon.is_some() { (wx + 20, wx + 20) } else { (wx + 16, wx + 1) };
     draw_tag(g, sc, wx + 1, if seat.icon.is_some() { 1 } else { 2 }, 1, seat, p.paint, false);
     g.texts(&format!("{:07}", p.score.min(9_999_999)), tx, 2, 1, sc.text);
-    let crowns = if seat.crowns > 0 { format!(" {}", "^".repeat(seat.crowns.min(3) as usize)) } else { String::new() };
+    let crowns = if seat.crowns > 0 { format!(" {}", crown_str(seat.crowns, 3)) } else { String::new() };
     g.texts(&format!("L{:02} {:03}{}", level, p.lines.min(999), crowns), lx, 12, 1, sc.dim);
     // timed game: the clock between the score and the next piece (both lines tall)
     if let Some((txt, c)) = clock {
@@ -2912,7 +2912,7 @@ fn draw_results(g: &Gfx, app: &App) {
         }
         g.texts(&format!("{}", p.lines), 310, y, 2, sc.text);
         g.texts(&format!("{}", m.wells[p.well].level()), 380, y, 2, sc.text);
-        g.texts(&"^".repeat(seat.crowns.min(10) as usize), 450, y, 2, sc.accent);
+        g.texts(&crown_str(seat.crowns, 10), 450, y, 2, sc.accent);
     }
     if app.t > 30 && (app.t / 30) % 2 == 0 {
         g.textc("A: PLAY AGAIN     B: LOBBY", LW / 2, 330, 1, sc.text);
@@ -3531,4 +3531,9 @@ mod tests {
         assert_eq!(clock_text(1800), "30:00");
         assert_eq!(clock_text(59), "0:59");
     }
+}
+
+/// Crown row: one `^` per crown while that fits in `room` (and under 10), else a single crown and the count ("^12").
+fn crown_str(n: u32, room: u32) -> String {
+    if n >= 10 || n > room { format!("^{}", n) } else { "^".repeat(n as usize) }
 }
