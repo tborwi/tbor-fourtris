@@ -345,3 +345,4 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
 - 2026-12-29: KID MODE player option (half-speed gravity). v0.2.0 released (Linux + Windows), 47 tests.
 - 2026-12-29: **Fourtris is its own ES-DE system** on the TV box (top level, own carousel art drawn from the title tower and
   wordmark); install.sh writes the tile to `~/Games/Fourtris/` and removes the old Apps & TV one.
+- 2026-12-29 (shift #1102): **EURIMER** built-in colour (purple/pink stripes, EXTRA 37/38) from the player's MY COLORS entry; the duplicate custom entry removed from tbor-linux colors.tsv (backup colors.tsv.bak-20261229-2252). Screenshot docs/screenshots/eurimer.png. **v0.3.0 released** (clean clone, binaries scanned), 47 tests.
