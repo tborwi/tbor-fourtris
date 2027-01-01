@@ -29,19 +29,19 @@ Plug in controllers before or after starting; press A (or Enter) to join.
 
 - **1 to 4 players**, each with their own well (or sharing one), all running the same piece sequence.
 - **Modes** (press Select in the lobby to cycle them):
-  - **Versus**: last one standing (clearing 3 or 4 lines raises everyone else's floor with bedrock), most points, or most lines.
+  - **Versus**: last one standing (clearing 3 or 4 lines raises everyone else's floor with bedrock; no levels, the panel counts pieces dropped), most points (lines hidden), or most lines (points hidden).
   - **Co-op pairs**: two players share a 12-wide well, as in the Tengen cart.
   - **Demolition Derby**: everyone in one big well, 6 columns per player.
-  - **Timed**: Bullet 1:00, Blitz 3:00, Rapid 5:00 or Marathon 30:00. Topping out wipes your well and costs you 25% of your score, then you play on.
+  - **Timed**: Bullet 1:00, Blitz 3:00, Rapid 5:00 or Marathon 30:00. Topping out wipes your well and costs you 25% of your points, then you play on. Most points wins.
 - **Garbage** (optional): line clears send rows to the other wells, at three strength levels.
 - **Player profiles**: 45 hand-drawn 16-bit icons, every Unicode emoji, or your own pictures. Pictures go up from
   your phone through a QR code on the title screen, and the built-in "auto 16-bit" engine turns any photo into a sprite.
-  Each profile keeps its colour, options and score history. Optional Google sign-in uses the TV device flow, and only
+  Each profile keeps its colour, options and points history. Optional Google sign-in uses the TV device flow, and only
   the account id and first name are kept.
-- **Scoreboard**: best score, games played, crowns, minutes played and recent scores for every profile.
+- **Leaderboard**: best points, games played, crowns, minutes played and recent points for every profile.
 - **30+ block colours**, including per-piece classic colours, team stripes, pastels and your own two-colour mixes.
   Three themes: Outrun, Classic and Black.
-- **Per-player options**: auto-drop (Up or pressure-sensitive trigger), a landing shadow, a column grid and KID MODE (that player's pieces fall at half speed).
+- **Per-player options**: auto-drop (Up or pressure-sensitive trigger), a landing shadow, a column grid and KID MODE (that player's pieces fall at 40% speed).
 - **Your own music**: drop MP3s in the music folder or upload them from a phone. Three original chiptunes come with the game.
 - **Controllers**: any SDL-mapped pad (Xbox, PlayStation, Switch, 8BitDo, GameCube, Steam...). On-screen prompts
   match each pad's own button names, and there is rumble on line clears and a raw-joystick fallback.

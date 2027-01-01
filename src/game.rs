@@ -244,7 +244,7 @@ pub struct Player {
     pub soft_t: u8,
     pub soft_ok: bool, // Down was pressed during this piece (never carries over)
     pub prev_down: bool,
-    pub kid: bool,       // option KID MODE: gravity at half speed (twice the frames per row; soft drop unchanged)
+    pub kid: bool,       // option KID MODE: gravity at 40% speed (2.5x the frames per row; soft drop unchanged)
     pub auto_drop: bool, // option: Up drops to the floor, triggers drop by pressure
     pub auto_fall: bool, // this piece is auto-dropping
     pub auto_acc: u8,
@@ -345,6 +345,7 @@ pub struct Match {
     pub seq: Seq,
     pub frame: u64,
     pub garbage: u8, // garbage level: 0 off, 1 CRAP, 2 SHIT, 3 DIARRHEA (GARBAGE_SEND)
+    pub fixed_level: bool, // LAST STANDING with 2+ wells: levels never advance (2027-01-01)
     pub flood: bool, // bedrock flood (LAST STANDING with 2+ wells): 3 lines raise the others 1 bedrock row, 4 lines 2
     /// Timed game: the round ends at this frame, and a top out wipes the well (score -25%) instead of ending it.
     pub time_limit: Option<u64>,
@@ -361,7 +362,7 @@ impl Match {
     /// Wells of a given width. Players in a shared well get equal zones and spawn in the middle of theirs
     /// (12 wide, 2 players = columns 1 and 7 = the cart's co-op columns); a lone player in a 10-wide well spawns at 4.
     pub fn with_width(groups: &[Vec<u8>], coop: bool, width: i32, seed: u64) -> Self {
-        let mut m = Match { wells: vec![], players: vec![], seq: Seq::new(seed), frame: 0, garbage: 0, flood: false, time_limit: None, grng: seed ^ 0x5DEECE66D };
+        let mut m = Match { wells: vec![], players: vec![], seq: Seq::new(seed), frame: 0, garbage: 0, fixed_level: false, flood: false, time_limit: None, grng: seed ^ 0x5DEECE66D };
         for g in groups {
             let wi = m.wells.len();
             let mut well = Well::new(width, coop);
@@ -592,7 +593,7 @@ impl Match {
         let wi = self.players[pi].well;
         let sp = speed(self.wells[wi].level(), y, self.wells[wi].coop);
         let p = &mut self.players[pi];
-        p.grav = if p.kid { sp.saturating_mul(2) } else { sp };
+        p.grav = if p.kid { (sp as u16 * 5 / 2).min(255) as u8 } else { sp }; // kid: 40% speed
         if sp < p.soft_delay {
             p.soft_delay = sp;
         }
@@ -916,7 +917,7 @@ impl Match {
                 p.score += LINE_BONUS[n - 1];
             }
             evs.push((pi, Ev::Clear(n as u8)));
-            while self.players[pi].lines >= mark_lines(self.players[pi].marks) {
+            while !self.fixed_level && self.players[pi].lines >= mark_lines(self.players[pi].marks) {
                 self.players[pi].marks += 1;
             }
             if self.players[pi].marks > self.wells[wi].marks && timed {
@@ -1098,12 +1099,12 @@ mod tests {
     }
 
     #[test]
-    fn kid_mode_halves_gravity() {
+    fn kid_mode_is_40_percent_speed() {
         let mut m = Match::new(&[vec![0], vec![0]], false, 42);
         m.players[1].kid = true;
         m.reload(0, 5);
         m.reload(1, 5);
-        assert_eq!(m.players[1].grav as u16, m.players[0].grav as u16 * 2);
+        assert_eq!(m.players[1].grav as u16, m.players[0].grav as u16 * 5 / 2);
     }
 
     #[test]

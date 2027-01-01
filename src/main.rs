@@ -573,7 +573,6 @@ struct Settings {
     garbage: u8, // game option: clears throw garbage rows at the other wells (GARBAGE_LEVELS)
     win_by: WinBy, // versus win rule (any mode with 2+ wells); picked with Select in the lobby since 2026-12-23
     length: usize, // TIMED length (LENGTHS), picked with Select
-    timed_by: WinBy, // TIMED games: Points (total score, lines only score) or Lines
     music: music::Pick, // 2026-12-23: your own tracks during rounds (Options > MUSIC: OFF, RANDOM or one track)
 }
 
@@ -586,7 +585,6 @@ const GARBAGE_LEVELS: [(&str, &str, Rgb); 4] = [
 ];
 
 /// TIMED WIN option values: rule, settings word, shown.
-const TIMED_BY: [(WinBy, &str, &str); 2] = [(WinBy::Points, "score", "SCORE"), (WinBy::Lines, "lines", "LINES")];
 
 /// Timed game lengths (Select in the lobby rolls through them): name, seconds.
 const LENGTHS: [(&str, u64); 4] = [("BULLET", 60), ("BLITZ", 180), ("RAPID", 300), ("MARATHON", 1800)];
@@ -682,7 +680,7 @@ fn settings_path() -> Option<std::path::PathBuf> {
 
 impl Settings {
     fn load() -> Self {
-        let mut s = Settings { scheme: 0, sfx: true, garbage: 0, win_by: WinBy::Standing, timed_by: WinBy::Points, length: 1, music: music::Pick::Random };
+        let mut s = Settings { scheme: 0, sfx: true, garbage: 0, win_by: WinBy::Standing, length: 1, music: music::Pick::Random };
         if let Some(t) = settings_path().and_then(|p| std::fs::read_to_string(p).ok()) {
             for line in t.lines() {
                 match line.split_once('=') {
@@ -700,11 +698,6 @@ impl Settings {
                             s.win_by = x.0;
                         }
                     }
-                    Some(("timed", v)) => {
-                        if let Some(x) = TIMED_BY.iter().find(|x| x.1 == v.trim()) {
-                            s.timed_by = x.0;
-                        }
-                    }
                     _ => {}
                 }
             }
@@ -718,14 +711,13 @@ impl Settings {
             let _ = std::fs::write(
                 p,
                 format!(
-                    "scheme={}\nsfx={}\nmusic={}\nlength={}\ngarbage={}\nwin={}\ntimed={}\n",
+                    "scheme={}\nsfx={}\nmusic={}\nlength={}\ngarbage={}\nwin={}\n",
                     SCHEMES[self.scheme].name,
                     onoff(self.sfx),
                     self.music.word(),
                     self.length,
                     GARBAGE_LEVELS[(self.garbage as usize).min(3)].0,
-                    WIN_BY[win_by_index(self.win_by)].1,
-                    if self.timed_by == WinBy::Lines { "lines" } else { "score" }
+                    WIN_BY[win_by_index(self.win_by)].1
                 ),
             );
         }
@@ -1007,9 +999,20 @@ impl App {
     /// How this round is won: the WIN BY option; timed games by the TIMED WIN option (score or lines).
     fn win_rule(&self) -> WinBy {
         match self.mode {
-            Mode::Timed if self.settings.timed_by == WinBy::Lines => WinBy::Lines,
-            Mode::Timed => WinBy::Points,
+            Mode::Timed => WinBy::Points, // most points (TIMED WIN option removed 2027-01-01)
             _ => self.settings.win_by,
+        }
+    }
+
+    /// Which numbers the score panels and results show (see `Show`).
+    fn show(&self) -> Show {
+        match self.m.as_ref() {
+            Some(m) if m.wells.len() > 1 => match self.win_rule() {
+                WinBy::Standing => Show::Drops,
+                WinBy::Points => Show::Points,
+                WinBy::Lines => Show::Lines,
+            },
+            _ => Show::Both,
         }
     }
 
@@ -1470,8 +1473,8 @@ impl App {
     }
 
     fn update_options(&mut self) {
-        // rows: THEME, SOUND FX, MUSIC, GARBAGE, TIMED WIN, MY COLORS, EMOJI, PICTURES, BACK (WIN BY: lobby Select)
-        const ITEMS: usize = 9;
+        // rows: THEME, SOUND FX, MUSIC, GARBAGE, MY COLORS, EMOJI, PICTURES, BACK (win rule: lobby Select; TIMED WIN removed 2027-01-01)
+        const ITEMS: usize = 8;
         if self.update_music_pick() {
             return;
         }
@@ -1486,10 +1489,10 @@ impl App {
         let a = self.any_pressed(B_A).is_some();
         match self.opt {
             2 if a || self.any_pressed(B_LEFT | B_RIGHT).is_some() => return self.open_music_pick(),
-            5 | 6 | 7 if a => {
+            4 | 5 | 6 if a => {
                 self.mixer.ui(1);
                 self.reload_custom();
-                self.go([Screen::Colors, Screen::Emoji, Screen::Pictures][self.opt - 5]);
+                self.go([Screen::Colors, Screen::Emoji, Screen::Pictures][self.opt - 4]);
                 return;
             }
             _ => {}
@@ -1501,7 +1504,7 @@ impl App {
         } else {
             0
         };
-        if lr != 0 && self.opt < 5 {
+        if lr != 0 && self.opt < 4 {
             match self.opt {
                 0 => {
                     let n = SCHEMES.len() as i32;
@@ -1512,9 +1515,6 @@ impl App {
                     self.mixer.on = self.settings.sfx;
                 }
                 3 => self.settings.garbage = (self.settings.garbage as i32 + lr).rem_euclid(GARBAGE_LEVELS.len() as i32) as u8,
-                4 => {
-                    self.settings.timed_by = if self.settings.timed_by == WinBy::Lines { WinBy::Points } else { WinBy::Lines };
-                }
                 _ => {}
             }
             self.settings.save();
@@ -1741,6 +1741,7 @@ impl App {
         let mut m = Match::with_width(&colors, coop, width, self.seed);
         m.garbage = self.settings.garbage;
         m.flood = self.win_rule() == WinBy::Standing && m.wells.len() > 1; // bedrock flood (2026-12-23)
+        m.fixed_level = m.flood; // LAST STANDING: levels stay at 0 (2027-01-01)
         if self.mode == Mode::Timed {
             m.time_limit = Some(LENGTHS[self.length()].1 * 60);
         }
@@ -2170,7 +2171,7 @@ fn draw_title(g: &Gfx, app: &App) {
     draw_tower(g, sc, 40, if sc.sun.is_some() { 300 } else { 330 }, 10, app.t);
     draw_title_word(g, sc, "FOURTRIS", 216, 52, 7, app.t);
     g.textc("FOUR WELLS. ONE COUCH.", 216 + 165, 120, 1, sc.dim);
-    let items = ["PLAY", "SCORES", "OPTIONS", "QUIT"];
+    let items = ["PLAY", "LEADERBOARD", "OPTIONS", "QUIT"];
     for (i, it) in items.iter().enumerate() {
         let y = 170 + i as i32 * 26;
         let sel = app.menu == i;
@@ -2194,7 +2195,6 @@ fn draw_options(g: &Gfx, app: &App) {
         ("SOUND FX", if app.settings.sfx { "ON".to_string() } else { "OFF".to_string() }),
         ("MUSIC", App::music_label(&app.settings.music)),
         ("GARBAGE", GARBAGE_LEVELS[(app.settings.garbage as usize).min(3)].1.to_string()),
-        ("TIMED WIN", TIMED_BY.iter().find(|x| x.0 == app.settings.timed_by).map_or("SCORE", |x| x.2).to_string()),
         ("MY COLORS", format!("{} >", custom::color_count())),
         ("EMOJI", format!("{} >", (0..custom::icon_count()).filter(|&k| custom::icon_group(k).is_some() && !custom::icon_off(k)).count())),
         ("PICTURES", format!("{} >", (0..custom::icon_count()).filter(|&k| custom::icon_group(k).is_none()).count())),
@@ -2208,7 +2208,7 @@ fn draw_options(g: &Gfx, app: &App) {
             g.textc(if sel { "> BACK <" } else { "BACK" }, LW / 2, y, 2, c);
         } else {
             g.texts(k, 150, y, 2, c);
-            let val = if sel && i < 5 { format!("< {} >", v) } else { v.clone() };
+            let val = if sel && i < 4 { format!("< {} >", v) } else { v.clone() };
             g.texts(&val, 330, y, 2, c);
         }
     }
@@ -2225,10 +2225,9 @@ fn draw_options(g: &Gfx, app: &App) {
             2 => ("SHIT: CLEAR 1/2/3/4 LINES, SEND 1/2/3/6 ROWS", "TO EVERY OTHER WELL (VERSUS, PAIRS, TIMED)"),
             _ => ("DIARRHEA: CLEAR 1/2/3/4 LINES, SEND 2/3/5/8 ROWS", "TO EVERY OTHER WELL (VERSUS, PAIRS, TIMED)"),
         },
-        4 => ("TIMED GAMES: MOST POINTS OR MOST LINES WHEN TIME IS UP.", "NO POINTS FOR PLACING PIECES: 100/400/900/2500 A CLEAR"),
-        5 => ("MAKE PLAYER COLORS FROM ONE OR TWO COLORS", "THEY SHOW IN THE LOBBY WITH THE BUILT-IN ONES"),
-        6 => ("EVERY EMOJI IS A PLAYER ICON. TURN OFF THE ONES", "YOU DO NOT WANT IN THE LOBBY LIST, OR RENAME THEM"),
-        7 => ("YOUR OWN PICTURES AS 16-BIT PLAYER ICONS", "SEND THEM FROM YOUR PHONE"),
+        4 => ("MAKE PLAYER COLORS FROM ONE OR TWO COLORS", "THEY SHOW IN THE LOBBY WITH THE BUILT-IN ONES"),
+        5 => ("EVERY EMOJI IS A PLAYER ICON. TURN OFF THE ONES", "YOU DO NOT WANT IN THE LOBBY LIST, OR RENAME THEM"),
+        6 => ("YOUR OWN PICTURES AS 16-BIT PLAYER ICONS", "SEND THEM FROM YOUR PHONE"),
         _ => ("", ""),
     };
     g.textc(hint.0, LW / 2, 296, 1, sc.dim);
@@ -2398,9 +2397,9 @@ fn draw_lobby(g: &Gfx, app: &App) {
                     let hint: (String, String) = match row {
                         0 if s.pick.is_some() => ("LB/RB: JUMP A LETTER".into(), format!("{}: PICK  {}: BACK", bn(B_A), bn(B_B))),
                         1 if s.pick.is_some() => ("UP/DOWN: MOVE".into(), format!("{}: PICK  {}: BACK", bn(B_A), bn(B_B))),
-                        0 => (format!("{}: PICK AN ICON", bn(B_A)), "IT KEEPS YOUR SCORES".into()),
+                        0 => (format!("{}: PICK AN ICON", bn(B_A)), "IT KEEPS YOUR POINTS".into()),
                         1 if !app.accounts.is_empty() => (format!("{}: PICK A PLAYER", bn(B_A)), "OR A NEW SIGN-IN".into()),
-                        1 => (format!("{}: SIGN IN WITH YOUR", bn(B_A)), "PHONE, KEEP SCORES".into()),
+                        1 => (format!("{}: SIGN IN WITH YOUR", bn(B_A)), "PHONE, KEEP POINTS".into()),
                         2 if kind == Kind::Key1 => ("SPACE DROPS".into(), "V TOGGLES IN GAME".into()),
                         2 => (format!("UP OR {} DROPS", bn(B_DROP)), format!("{} TOGGLES IN GAME", bn(B_X))),
                         4 if kind == Kind::Key1 => ("SPACE: TAP, TO THE FLOOR".into(), "HOLD: FAST".into()),
@@ -2518,7 +2517,7 @@ fn attract_pages(stats: &[stats::Profile]) -> Vec<AttractPage<'_>> {
         (title, v.into_iter().take(ATTRACT_ROWS).map(|x| (x.1, x.2, x.3)).collect())
     }
     let pages = vec![
-        page("HIGH SCORES - 1 PLAYER", stats.iter().map(|p| (p.solo_score.0, format!("{:07}", p.solo_score.0), Some(p.solo_score.1), p)).collect()),
+        page("MOST POINTS - 1 PLAYER", stats.iter().map(|p| (p.solo_score.0, format!("{:07}", p.solo_score.0), Some(p.solo_score.1), p)).collect()),
         page("MOST LINES - 1 PLAYER", stats.iter().map(|p| (p.solo_lines.0 as u64, format!("{} LINES", p.solo_lines.0), Some(p.solo_lines.1), p)).collect()),
         page("MOST CROWNS", stats.iter().map(|p| (p.crowns as u64, format!("{} ^", p.crowns), None, p)).collect()),
         page("MOST PLAY TIME", stats.iter().map(|p| (p.frames, play_time(p.frames), None, p)).collect()),
@@ -2573,7 +2572,7 @@ fn draw_attract(g: &Gfx, app: &App) {
     g.texts("RANK", 60, 62, 1, sc.dim);
     g.texts("NAME", 138, 62, 1, sc.dim);
     let dated = rows.iter().any(|r| r.1.is_some());
-    g.texts(if dated { "SCORE" } else { "TOTAL" }, 300, 62, 1, sc.dim);
+    g.texts(if dated { "POINTS" } else { "TOTAL" }, 300, 62, 1, sc.dim);
     if dated {
         g.texts("DATE", 400, 62, 1, sc.dim);
     }
@@ -2608,9 +2607,9 @@ fn draw_attract(g: &Gfx, app: &App) {
 fn draw_scores(g: &Gfx, app: &App) {
     let sc = app.scheme();
     g.background(sc, app.t, LW / 2);
-    g.textc("SCOREBOARD", LW / 2, 10, 3, sc.accent);
+    g.textc("LEADERBOARD", LW / 2, 10, 3, sc.accent);
     // BEST = the modes that score every piece; TIMED = best timed game (only clears score there)
-    let cols = [(44, "PLAYER"), (146, "BEST"), (196, "TIMED"), (246, "GAMES"), (284, "CROWNS"), (326, "SESSION"), (374, "MINUTES"), (422, "LAST SCORES")];
+    let cols = [(44, "PLAYER"), (146, "BEST"), (196, "TIMED"), (246, "GAMES"), (284, "CROWNS"), (326, "SESSION"), (374, "MINUTES"), (422, "LAST POINTS")];
     for (x, h) in cols {
         g.texts(h, x, 46, 1, sc.dim);
     }
@@ -2653,17 +2652,43 @@ fn game_clock(m: &game::Match, sc: &Scheme) -> Option<(String, Rgb)> {
     Some((clock_text(left), if left <= 10 { (255, 60, 60) } else { sc.accent }))
 }
 
-fn draw_side_panel(g: &Gfx, sc: &Scheme, x: i32, top: i32, seat: &Seat, p: &game::Player, level: u8, clock: &Option<(String, Rgb)>) {
+/// Which numbers a round shows (2027-01-01): POINTS rounds hide lines, LINES rounds hide points, LAST STANDING
+/// (2+ wells, levels fixed) shows only the pieces dropped. Single-well rounds (solo, DERBY) show both as before.
+#[derive(Clone, Copy, PartialEq)]
+enum Show {
+    Both,
+    Points,
+    Lines,
+    Drops,
+}
+
+fn draw_side_panel(g: &Gfx, sc: &Scheme, x: i32, top: i32, seat: &Seat, p: &game::Player, level: u8, clock: &Option<(String, Rgb)>, show: Show) {
     draw_tag(g, sc, x, top, 2, seat, p.paint, false);
     if seat.crowns > 0 {
         g.texts(&crown_str(seat.crowns, 8), x, top + 22, 1, sc.accent);
     }
-    g.texts("SCORE", x, top + 34, 1, sc.dim);
-    g.texts(&format!("{:07}", p.score.min(9_999_999)), x, top + 44, 1, sc.text);
-    g.texts("LEVEL", x, top + 62, 1, sc.dim);
-    g.texts(&format!("{:02}", level), x, top + 72, 2, sc.text);
-    g.texts("LINES", x, top + 94, 1, sc.dim);
-    g.texts(&format!("{}", p.lines.min(999)), x, top + 104, 2, sc.text);
+    match show {
+        Show::Both | Show::Points => {
+            g.texts("POINTS", x, top + 34, 1, sc.dim);
+            g.texts(&format!("{:07}", p.score.min(9_999_999)), x, top + 44, 1, sc.text);
+        }
+        Show::Lines => {
+            g.texts("LINES", x, top + 34, 1, sc.dim);
+            g.texts(&format!("{}", p.lines.min(999)), x, top + 44, 2, sc.text);
+        }
+        Show::Drops => {
+            g.texts("DROPPED", x, top + 34, 1, sc.dim);
+            g.texts(&format!("{}", p.pieces.min(9999)), x, top + 44, 2, sc.text);
+        }
+    }
+    if show != Show::Drops {
+        g.texts("LEVEL", x, top + 62, 1, sc.dim);
+        g.texts(&format!("{:02}", level), x, top + 72, 2, sc.text);
+    }
+    if show == Show::Both {
+        g.texts("LINES", x, top + 94, 1, sc.dim);
+        g.texts(&format!("{}", p.lines.min(999)), x, top + 104, 2, sc.text);
+    }
     // timed game: TIME between the stats and NEXT (everything below moves down)
     let ny = if let Some((txt, c)) = clock {
         g.texts("TIME", x, top + 126, 1, sc.dim);
@@ -2683,13 +2708,23 @@ fn draw_side_panel(g: &Gfx, sc: &Scheme, x: i32, top: i32, seat: &Seat, p: &game
 
 /// Compact two-line header in the top corners of the well (4-player versus: no room at the sides). Spawning pieces
 /// use the middle columns, so they never cover it.
-fn draw_top_header(g: &Gfx, sc: &Scheme, wx: i32, ww: i32, seat: &Seat, p: &game::Player, level: u8, clock: &Option<(String, Rgb)>) {
+fn draw_top_header(g: &Gfx, sc: &Scheme, wx: i32, ww: i32, seat: &Seat, p: &game::Player, level: u8, clock: &Option<(String, Rgb)>, show: Show) {
     // an icon spans both lines on the left; "P1" sits on the first line
     let (tx, lx) = if seat.icon.is_some() { (wx + 20, wx + 20) } else { (wx + 16, wx + 1) };
     draw_tag(g, sc, wx + 1, if seat.icon.is_some() { 1 } else { 2 }, 1, seat, p.paint, false);
-    g.texts(&format!("{:07}", p.score.min(9_999_999)), tx, 2, 1, sc.text);
+    let first = match show {
+        Show::Both | Show::Points => format!("{:07}", p.score.min(9_999_999)),
+        Show::Lines => format!("{:03} LN", p.lines.min(999)),
+        Show::Drops => format!("{:04} DR", p.pieces.min(9999)),
+    };
+    g.texts(&first, tx, 2, 1, sc.text);
     let crowns = if seat.crowns > 0 { format!(" {}", crown_str(seat.crowns, 3)) } else { String::new() };
-    g.texts(&format!("L{:02} {:03}{}", level, p.lines.min(999), crowns), lx, 12, 1, sc.dim);
+    let second = match show {
+        Show::Both => format!("L{:02} {:03}{}", level, p.lines.min(999), crowns),
+        Show::Points | Show::Lines => format!("L{:02}{}", level, crowns),
+        Show::Drops => crowns.trim_start().to_string(),
+    };
+    g.texts(&second, lx, 12, 1, sc.dim);
     // timed game: the clock between the score and the next piece (both lines tall)
     if let Some((txt, c)) = clock {
         let (l, r) = (tx + Gfx::width("0000000", 1) + 4, wx + ww - 27);
@@ -2706,6 +2741,7 @@ fn draw_play(g: &Gfx, app: &App) {
     g.background(sc, app.t + 1000, LW / 2);
     let m = app.m.as_ref().unwrap();
     let clock = game_clock(m, sc);
+    let show = app.show();
     for (wi, well) in m.wells.iter().enumerate() {
         let u = &app.units[wi];
         let cell = u.cell;
@@ -2747,13 +2783,13 @@ fn draw_play(g: &Gfx, app: &App) {
             if side >= 64 * per_side {
                 // hug the well on both sides (a lone left panel used to sit at the screen edge)
                 let x = if k < left { wx + 2 - 64 * (left - k) } else { wx + ww + 8 + 64 * (k - left) };
-                draw_side_panel(g, sc, x, top, seat, &m.players[pi], well.level(), &clock);
+                draw_side_panel(g, sc, x, top, seat, &m.players[pi], well.level(), &clock, show);
             } else if np == 1 {
-                draw_top_header(g, sc, wx, ww, seat, &m.players[pi], well.level(), &clock);
+                draw_top_header(g, sc, wx, ww, seat, &m.players[pi], well.level(), &clock, show);
             } else {
                 // no room at the sides: share the top strip
                 let zw = ww / np;
-                draw_top_header(g, sc, wx + zw * k, zw, seat, &m.players[pi], well.level(), &clock);
+                draw_top_header(g, sc, wx + zw * k, zw, seat, &m.players[pi], well.level(), &clock, show);
             }
         }
         // incoming garbage meter (red, left edge of the well)
@@ -2895,16 +2931,30 @@ fn draw_results(g: &Gfx, app: &App) {
         let sub = if app.mode == Mode::Timed { format!("TIMED {}. {}", LENGTHS[app.length()].0, sub) } else { sub.to_string() };
         g.textc(&sub, LW / 2, 76, 1, sc.dim);
     }
+    let show = app.show();
     let mut rows: Vec<usize> = (0..m.players.len()).collect();
-    if app.win_rule() == WinBy::Lines {
+    if show == Show::Drops {
+        rows.sort_by_key(|&pi| std::cmp::Reverse(m.players[pi].pieces));
+    } else if app.win_rule() == WinBy::Lines {
         rows.sort_by_key(|&pi| std::cmp::Reverse((m.players[pi].lines, m.players[pi].score)));
     } else {
         rows.sort_by_key(|&pi| std::cmp::Reverse(m.players[pi].score));
     }
     g.texts("PLAYER", 90, 100, 1, sc.dim);
-    g.texts("SCORE", 210, 100, 1, sc.dim);
-    g.texts("LINES", 310, 100, 1, sc.dim);
-    g.texts("LEVEL", 380, 100, 1, sc.dim);
+    // columns by what this round counts (Show): the first at 190, level at 380
+    let (first, second): (&str, Option<&str>) = match show {
+        Show::Both => ("POINTS", Some("LINES")),
+        Show::Points => ("POINTS", None),
+        Show::Lines => ("LINES", None),
+        Show::Drops => ("DROPPED", None),
+    };
+    g.texts(first, 210, 100, 1, sc.dim);
+    if let Some(t) = second {
+        g.texts(t, 310, 100, 1, sc.dim);
+    }
+    if show != Show::Drops {
+        g.texts("LEVEL", 380, 100, 1, sc.dim);
+    }
     g.texts("CROWNS", 450, 100, 1, sc.dim);
     for (r, &pi) in rows.iter().enumerate() {
         let p = &m.players[pi];
@@ -2917,12 +2967,21 @@ fn draw_results(g: &Gfx, app: &App) {
             let short: String = name.chars().take(12).collect();
             g.texts(&short, 90 + tw + 6, y + 4, 1, c);
         }
-        g.texts(&format!("{:07}", p.score), 190, y, 2, sc.text);
+        let v = match show {
+            Show::Both | Show::Points => format!("{:07}", p.score),
+            Show::Lines => format!("{}", p.lines),
+            Show::Drops => format!("{}", p.pieces),
+        };
+        g.texts(&v, if matches!(show, Show::Lines | Show::Drops) { 210 } else { 190 }, y, 2, sc.text);
         if app.new_best.get(pi).copied().unwrap_or(false) {
             g.texts("NEW BEST!", 190, y + 17, 1, sc.accent);
         }
-        g.texts(&format!("{}", p.lines), 310, y, 2, sc.text);
-        g.texts(&format!("{}", m.wells[p.well].level()), 380, y, 2, sc.text);
+        if show == Show::Both {
+            g.texts(&format!("{}", p.lines), 310, y, 2, sc.text);
+        }
+        if show != Show::Drops {
+            g.texts(&format!("{}", m.wells[p.well].level()), 380, y, 2, sc.text);
+        }
         g.texts(&crown_str(seat.crowns, 10), 450, y, 2, sc.accent);
     }
     if app.t > 30 && (app.t / 30) % 2 == 0 {

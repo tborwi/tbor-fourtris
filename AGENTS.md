@@ -58,8 +58,8 @@ An original game: Tengen-style rules, its own 8-bit look, no art/music/name from
       zone) before it drops the next one** (`trig_armed`).
     - Locking from Up, or from a trigger at >= 1 row/frame, scores like a full-speed soft drop (d = 2). Holding Home turns
       the trigger off (Home + trigger = TV volume via pad-remote). **Down is always the cart's soft drop.**
-  - **KID MODE** (off by default, not saved; 2026-12-29): that player's pieces fall at half speed (gravity frames per
-    row doubled in `Match::reload`, `Player::kid`); soft drop, auto-drop and trigger speeds unchanged. Lobby card tag "KID".
+  - **KID MODE** (off by default, not saved; 2026-12-29): that player's pieces fall at 40% speed since 2027-01-01, was half speed (gravity frames per
+    row x2.5 in `Match::reload`, `Player::kid`); soft drop, auto-drop and trigger speeds unchanged. Lobby card tag "KID".
   - **GRID** (off by default): dotted vertical lines between the columns of your well (a shared well shows them if any
     of its players has GRID on).
   - **SHADOW** (off by default, 2026-12-23): an outline in your piece's colours (faint fill) where the falling piece
@@ -357,3 +357,11 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
   (Linux, Windows 10+); no new crate. No hub.txt = as before. The hub server and its setup live in a separate private
   repo (see the house KB). `scripts/family-build.sh "<name>"` makes a private build (faces + hub.txt) for one install
   in `dist/family/`; never publish those. 47 tests.
+
+- 2027-01-01: **TIMED WIN option removed** (Options rows now THEME, SOUND FX, MUSIC, GARBAGE, MY COLORS, EMOJI, PICTURES,
+  BACK; timed games = most points; `timed=` in settings.txt ignored). **"Score" -> "points"** on every screen (panel and
+  results POINTS, title menu + board LEADERBOARD, MOST POINTS - 1 PLAYER attract page). **Stats by the lobby's win rule**
+  (`Show` in main.rs, 2+ wells only; solo and DERBY show everything as before): POINTS / TIMED hide lines, LINES hides
+  points, **LAST STANDING hides both and levels never advance** (`Match::fixed_level`, speed stays level 0); the panel,
+  header and results show **DROPPED** (pieces placed, `Player::pieces`). **KID MODE = 40% speed** (gravity x2.5). 47 tests
+  Linux + Wine. Installed on the TV box; Windows zip sent to the owner; other installs: see the house KB.
