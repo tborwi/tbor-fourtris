@@ -8,6 +8,7 @@
 mod art;
 mod custom;
 mod extras;
+mod notes;
 mod faces;
 mod game;
 mod hub;
@@ -740,6 +741,7 @@ enum Screen {
     Play,
     Paused,
     Results,
+    News, // WHAT'S NEW: release notes once after an update (notes.rs)
 }
 
 /// Lobby modes (Select cycles).
@@ -1416,6 +1418,13 @@ impl App {
                 }
                 if self.any_pressed(B_B | B_A | B_START).is_some() {
                     self.mixer.ui(2);
+                    self.go(Screen::Title);
+                }
+            }
+            Screen::News => {
+                if self.t > 30 && self.any_pressed(B_A | B_B | B_START).is_some() {
+                    notes::mark_seen();
+                    self.mixer.ui(1);
                     self.go(Screen::Title);
                 }
             }
@@ -2696,6 +2705,37 @@ fn draw_attract(g: &Gfx, app: &App) {
     }
 }
 
+/// WHAT'S NEW: the notes of every version since the last one this install saw (newest first).
+fn draw_news(g: &Gfx, app: &App) {
+    let sc = app.scheme();
+    g.background(sc, app.t, LW / 2);
+    let tc = if (app.t / 20) % 2 == 0 { sc.accent } else { sc.text };
+    g.textc("WHAT'S NEW", LW / 2, 22, 3, tc);
+    let mut list = notes::unseen();
+    if list.is_empty() {
+        list = notes::NOTES.iter().take(1).copied().collect(); // --news on an up-to-date install
+    }
+    let mut y = 66;
+    for (ver, lines) in list {
+        if y > 300 {
+            break;
+        }
+        g.texts(&format!("V{}", ver), 60, y, 2, sc.accent);
+        y += 20;
+        for l in lines.iter() {
+            if y > 310 {
+                break;
+            }
+            g.texts(l, 60, y, 1, sc.text);
+            y += 13;
+        }
+        y += 8;
+    }
+    if app.t > 30 && (app.t / 30) % 2 == 0 {
+        g.textc("PRESS A TO CONTINUE", LW / 2, 334, 2, sc.text);
+    }
+}
+
 /// Score panel beside the well (when there is room): name, score, level, lines, next piece, top to bottom.
 /// Timed game: the time left as text and its colour (red for the last 10 seconds). Drawn in every player's panel,
 /// between their score and their next piece.
@@ -3065,6 +3105,7 @@ fn draw(g: &Gfx, app: &App) {
         Screen::Lobby => draw_lobby(g, app),
         Screen::Countdown | Screen::Play | Screen::Paused => draw_play(g, app),
         Screen::Results => draw_results(g, app),
+        Screen::News => draw_news(g, app),
     }
 }
 
@@ -3437,6 +3478,10 @@ fn main() {
         } else {
             app.start_match();
         }
+    }
+    // release notes once after an update (not in --shot runs unless --news)
+    if (!has("--shot") && !notes::unseen().is_empty()) || has("--news") {
+        app.screen = Screen::News;
     }
     if has("--scores") {
         app.screen = Screen::Scores; // --scores N = page N (0-based)

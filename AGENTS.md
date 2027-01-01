@@ -376,3 +376,7 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
   (one leader each: most lines / points ever, highest level, longest round, average points and win rate (5+ games), most
   games, night owl 10PM-5AM rounds, crowns today; new `Profile` totals in stats.rs). The old table scoreboard is gone.
   `--scores N` = page N for shots.
+- 2027-01-01 (v0.6.0): **WHAT'S NEW screen** on the first run after an update (`src/notes.rs`, `Screen::News`): notes of
+  every version newer than `<config>/seen-version`, newest first; A/B/Start -> title and records the version. Fresh
+  install (no seen-version, no scores.tsv) skips it; an install with history but no seen-version (older builds) sees all
+  notes. **Every version bump needs a NOTES entry** (8-bit font: no `=` or brackets). `--news` shows it in shots.
