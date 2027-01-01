@@ -46,7 +46,13 @@ pub struct Profile {
     pub first: u64,              // unix time of the first round
     pub solo_score: (u64, u64),  // best single-player score (not TIMED) and when
     pub solo_lines: (u32, u64),  // most lines in a single-player round (not TIMED) and when
-    pub location: String,        // hub house of their latest round ("" without a hub); shown for same-name players
+    pub location: String,
+    // odd facts for the leaderboard's FUN FACTS page (2027-01-01)
+    pub total_lines: u64,
+    pub total_points: u64,
+    pub max_level: u8,
+    pub longest: u64,     // frames, longest round
+    pub night_games: u32, // rounds finished 22:00-04:59 local time        // hub house of their latest round ("" without a hub); shown for same-name players
 }
 
 /// TIMED games score only line clears: their scores are not comparable with the other modes'.
@@ -58,9 +64,6 @@ impl Profile {
     /// Best score in one mode (0 = never played it): what NEW BEST! and the lobby card compare against.
     pub fn best_in(&self, mode: &str) -> u64 {
         self.bests.iter().find(|b| b.0 == mode).map_or(0, |b| b.1)
-    }
-    pub fn minutes(&self) -> u64 {
-        (self.frames + 1800) / 3600
     }
 }
 
@@ -188,6 +191,14 @@ pub fn profiles_from(text: &str, session_start: u64) -> Vec<Profile> {
         p.shadow = r.shadow;
         p.recent.insert(0, r.score);
         p.recent.truncate(5);
+        p.total_lines += r.lines as u64;
+        p.total_points += r.score;
+        p.max_level = p.max_level.max(r.level);
+        p.longest = p.longest.max(r.frames);
+        let hour = ((r.time as i64 + crate::utc_offset()).rem_euclid(86400) / 3600) as u32;
+        if hour >= 22 || hour < 5 {
+            p.night_games += 1;
+        }
         p.last = r.time;
         p.location = house.clone();
         if p.first == 0 {
@@ -260,7 +271,7 @@ mod tests {
         assert_eq!(p[0].key, "icon:CAT"); // best 900 first
         let dog = &p[1];
         assert_eq!((dog.best, dog.games, dog.crowns, dog.session_crowns), (700, 3, 2, 1));
-        assert_eq!(dog.minutes(), 2); // 3 x 30 s = 1.5 min, rounded
+        assert_eq!(dog.frames, 3 * 30 * 60); // 3 x 30 s
         assert_eq!(dog.color, "PACKERS");
         assert_eq!(dog.recent, vec![700, 300, 500]);
     }

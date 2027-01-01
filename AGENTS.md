@@ -370,3 +370,9 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
   same-name players**: the hub's `GET /v1/rounds?house=1` sends `#house\t<own house>` + a 17th column (the house of each
   line); `Profile::location` = house of their latest round, shown under the name when two board entries share a name.
   **Title screen shows `V<version>  BUILT <date>`** at the bottom (build.rs sets FOURTRIS_BUILD_DATE, UTC). 47 tests.
+- 2027-01-01: **LEADERBOARD = the attract pages** (same look, `draw_attract` for both): turns a page every 8 s, Left/Right
+  flips, B back, "PAGE N OF M". Pages (`attract_pages`, empty ones skipped): MOST POINTS - 1 PLAYER, **BEST POINTS - <mode>**
+  for each mode anyone played (Select order, then others), MOST LINES - 1 PLAYER, MOST CROWNS, MOST PLAY TIME, **FUN FACTS**
+  (one leader each: most lines / points ever, highest level, longest round, average points and win rate (5+ games), most
+  games, night owl 10PM-5AM rounds, crowns today; new `Profile` totals in stats.rs). The old table scoreboard is gone.
+  `--scores N` = page N for shots.
