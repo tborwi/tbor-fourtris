@@ -175,12 +175,16 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
   folk-minor "falling blocks" style). Deliberately **not** Korobeiniki (public domain, but it IS the Tetris theme;
   this game uses nothing from an existing game). install.sh seeds them into tbor-linux's music folder once (marker
   `.builtin-2026-12-23`, so deleting one sticks); build-windows.sh puts them in the zip's `music/`. Not yet heard on the TV.
-- **Phone upload page** (`src/upload.rs`): the game serves `http://<LAN IP>:8151` (std TcpListener, LAN only, no auth,
-  not started under `--shot`). Title screen QR "ADD PICTURES + SONGS" (bottom right; was the Song Queue QR), also on the
-  PICTURES screen. Picture: the page centre-crops to 256x256 in the phone browser (so HEIC/huge photos never reach the
-  game) and POSTs raw RGBA to `/picture?w=&h=&name=`; song: the MP3 itself to `/song?name=` (60 MB max, ID3/frame-sync
-  check, file name sanitised). Screens reload on `upload::CHANGES`. Tested by curl on tbor-linux; not yet from a phone.
-  Options weighed for adding pictures: phone page (chosen: a TV has no file picker), drop folder (also done:
+- **Upload page, this computer only** (`src/upload.rs`; local-only since 2027-01-01, v0.6.1, the owner's call: song and
+  picture upload stay local to the machine): the game serves `http://localhost:8151` on 127.0.0.1 (std TcpListener, not
+  started under `--shot`). Other devices can't connect, and a request must name this computer in Host (and Origin, when
+  sent), else 403, so a web page open in a local browser can't post to it either. The PICTURES screen, the MUSIC dropdown
+  and the Options hints show the address. The phone QR codes (title screen bottom right, PICTURES screen) were removed:
+  the TV box's firewall blocked the port anyway, so phones never reached it. Picture: the page centre-crops to 256x256 in
+  the browser (so HEIC/huge photos never reach the game) and POSTs raw RGBA to `/picture?w=&h=&name=`; song: the MP3
+  itself to `/song?name=` (60 MB max, ID3/frame-sync check, file name sanitised). Screens reload on `upload::CHANGES`.
+  Checked with curl on tbor-linux 2027-01-01: loopback 200, foreign Host/Origin 403, LAN address refused.
+  Options weighed for adding pictures (2026-12-23, when it was a phone page): phone page (chosen: a TV has no file picker), drop folder (also done:
   `pictures/inbox/` PNG/JPEG, converted at start/menu open, originals moved to `pictures/originals/`), Google Photos
   album (rejected: needs OAuth scopes + internet), USB stick (rejected: mounting from a game).
 - **Auto 16-bit engine** (`src/pixelize.rs`, no ML): keeps existing alpha, else flood-fills a near-uniform border colour
@@ -380,3 +384,8 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
   every version newer than `<config>/seen-version`, newest first; A/B/Start -> title and records the version. Fresh
   install (no seen-version, no scores.tsv) skips it; an install with history but no seen-version (older builds) sees all
   notes. **Every version bump needs a NOTES entry** (8-bit font: no `=` or brackets). `--news` shows it in shots.
+- 2027-01-01 (v0.6.1, shift #1227): **upload page local-only** (the owner: song and picture upload stay local to the
+  machine): binds 127.0.0.1:8151, Host/Origin must name this computer (`upload::allowed`, 403 otherwise), phone QR
+  codes removed from the title and PICTURES screens, hints point to localhost:8151 and the folders; WHAT'S NEW note.
+  48 tests. Installed on tbor-linux; the nephew boxes and the Windows zip get it with their next build (their copies
+  never had 8151 open to the network either).

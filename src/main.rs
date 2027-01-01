@@ -487,26 +487,6 @@ impl Mixer {
     }
 }
 
-/// QR of the phone upload page (upload.rs), rebuilt every 30 s (the address changes at another house); empty
-/// without a network or without `qrencode`.
-struct UploadQr(std::sync::Arc<std::sync::Mutex<Vec<Vec<bool>>>>);
-
-impl UploadQr {
-    fn start() -> UploadQr {
-        let make = || upload::url().and_then(|u| qr_matrix(&u)).unwrap_or_default();
-        let cell = std::sync::Arc::new(std::sync::Mutex::new(make()));
-        let c2 = cell.clone();
-        std::thread::spawn(move || loop {
-            std::thread::sleep(std::time::Duration::from_secs(30));
-            *c2.lock().unwrap() = make();
-        });
-        UploadQr(cell)
-    }
-    fn get(&self) -> Vec<Vec<bool>> {
-        self.0.lock().map(|m| m.clone()).unwrap_or_default()
-    }
-}
-
 /// Text -> QR modules (true = dark) via `qrencode`; None if qrencode is missing.
 fn qr_matrix(text: &str) -> Option<Vec<Vec<bool>>> {
     let out = std::process::Command::new("qrencode").args(["-t", "ASCII", "-m", "0", "-l", "M", text]).output().ok()?;
@@ -550,20 +530,6 @@ fn draw_qr(g: &Gfx, m: &[Vec<bool>], cx: i32, y: i32, px: i32) -> i32 {
         }
     }
     side
-}
-
-fn draw_upload_qr(g: &Gfx, app: &App) {
-    let m = app.qr.get();
-    if m.is_empty() {
-        return;
-    }
-    let px = if m.len() <= 29 { 3 } else { 2 };
-    let side = m.len() as i32 * px + 4 * px;
-    let cx = LW - 8 - 63;
-    let y0 = LH - 16 - side;
-    draw_qr(g, &m, cx, y0, px);
-    g.text("ADD PICTURES + SONGS", cx - 60 + 1, LH - 11, 1, BLACK);
-    g.text("ADD PICTURES + SONGS", cx - 60, LH - 12, 1, WHITE);
 }
 
 // ---------------------------------------------------------------- settings
@@ -981,7 +947,6 @@ struct App {
     quit: bool,
     mixer: Mixer,
     music: Option<music::Music>,
-    qr: UploadQr,
     ex: extras::Ex,
     evs: Vec<(usize, Ev)>,
     seed: u64,
@@ -2217,7 +2182,6 @@ fn draw_title(g: &Gfx, app: &App) {
     // version + build date at the bottom (2027-01-01)
     let ver = format!("V{}  BUILT {}", env!("CARGO_PKG_VERSION"), env!("FOURTRIS_BUILD_DATE"));
     g.textc(&ver, 216 + 165, 348, 1, sc.dim);
-    draw_upload_qr(g, app);
 }
 
 fn draw_options(g: &Gfx, app: &App) {
@@ -2251,9 +2215,9 @@ fn draw_options(g: &Gfx, app: &App) {
     for (i, (_, c)) in sc.blocks.iter().enumerate() {
         g.block(LW / 2 - 4 * 18 + i as i32 * 18, 272, 14, *c);
     }
-    let songs = format!("{} SONG{} IN THE MUSIC FOLDER. ADD MP3S FROM YOUR PHONE:", tracks, if tracks == 1 { "" } else { "S" });
+    let songs = format!("{} SONG{} IN THE MUSIC FOLDER. ADD MP3S ON THIS COMPUTER:", tracks, if tracks == 1 { "" } else { "S" });
     let hint: (&str, &str) = match app.opt {
-        2 => (&songs, "SCAN THE CODE ON THE TITLE OR PICTURES SCREEN"),
+        2 => (&songs, "OPEN LOCALHOST:8151 IN A BROWSER, OR COPY THEM INTO FOURTRIS/MUSIC"),
         3 => match app.settings.garbage {
             0 => ("NO GARBAGE. CRAP, SHIT AND DIARRHEA THROW", "MORE AND MORE ROWS AT THE OTHER WELLS"),
             1 => ("CRAP: CLEAR 1/2/3/4 LINES, SEND 0/1/2/4 ROWS", "TO EVERY OTHER WELL (VERSUS, PAIRS, TIMED)"),
@@ -2262,7 +2226,7 @@ fn draw_options(g: &Gfx, app: &App) {
         },
         4 => ("MAKE PLAYER COLORS FROM ONE OR TWO COLORS", "THEY SHOW IN THE LOBBY WITH THE BUILT-IN ONES"),
         5 => ("EVERY EMOJI IS A PLAYER ICON. TURN OFF THE ONES", "YOU DO NOT WANT IN THE LOBBY LIST, OR RENAME THEM"),
-        6 => ("YOUR OWN PICTURES AS 16-BIT PLAYER ICONS", "SEND THEM FROM YOUR PHONE"),
+        6 => ("YOUR OWN PICTURES AS 16-BIT PLAYER ICONS", "ADD THEM ON THIS COMPUTER: LOCALHOST:8151 IN A BROWSER"),
         _ => ("", ""),
     };
     g.textc(hint.0, LW / 2, 296, 1, sc.dim);
@@ -3388,7 +3352,6 @@ fn main() {
         toast: vec![],
         quit: false,
         music,
-        qr: UploadQr::start(),
         ex: extras::Ex::default(),
         evs: vec![],
         seed: 0x9E3779B97F4A7C15,

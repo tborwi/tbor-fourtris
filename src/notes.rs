@@ -3,6 +3,12 @@
 //! The last version seen is kept in `<config>/seen-version`; a fresh install with no history skips the screen.
 
 pub const NOTES: &[(&str, &[&str])] = &[
+    ("0.6.1", &[
+        "ADD PICTURES + SONGS NOW WORKS ONLY ON THIS",
+        "  COMPUTER: OPEN LOCALHOST:8151 IN A BROWSER, OR",
+        "  COPY FILES INTO PICTURES/INBOX AND MUSIC",
+        "THE PHONE CODE ON THE TITLE SCREEN IS GONE",
+    ]),
     ("0.6.0", &[
         "WHAT'S NEW SHOWS HERE AFTER EVERY UPDATE",
         "LEADERBOARD TURNS PAGES LIKE THE ARCADE SCREEN:",

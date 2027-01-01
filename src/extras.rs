@@ -1,5 +1,5 @@
 //! Options sub-screens (2026-12-23): MY COLORS (make one- or two-colour player colours), EMOJI (turn single emoji
-//! off, rename them), PICTURES (phone upload QR, rename/delete), the MUSIC dropdown and the on-screen keyboard used to
+//! off, rename them), PICTURES (local upload page address, rename/delete), the MUSIC dropdown and the on-screen keyboard used to
 //! name things. A child module of main.rs, so it uses App's fields directly.
 
 use super::*;
@@ -640,7 +640,7 @@ pub fn draw_pictures(g: &Gfx, app: &App) {
     let x0 = 20;
     if list.is_empty() {
         g.textc("NO PICTURES YET", 220, 120, 2, sc.text);
-        g.textc("SCAN THE CODE WITH YOUR PHONE AND SEND ONE:", 220, 150, 1, sc.dim);
+        g.textc("ADD ONE ON THIS COMPUTER (SEE RIGHT):", 220, 150, 1, sc.dim);
         g.textc("ANY PHOTO BECOMES A 16-BIT PLAYER ICON", 220, 162, 1, sc.dim);
     }
     let top_row = (app.ex.pic / PIC_COLS).saturating_sub(4);
@@ -657,13 +657,12 @@ pub fn draw_pictures(g: &Gfx, app: &App) {
         let name = custom::icon(k).map_or("", |x| x.0);
         g.textc(name, 220, LH - 52, 2, sc.text);
     }
-    // the phone page: QR + address
-    if let Some(u) = crate::upload::url() {
-        let m = app.qr.get();
-        let side = draw_qr(g, &m, 530, 70, 3);
-        g.textc("ADD PICTURES + SONGS", 530, 54, 1, sc.text);
-        g.textc(u.trim_start_matches("http://"), 530, 74 + side.max(10), 1, sc.dim);
-    }
+    // the upload page, this computer only (2027-01-01; was a phone QR): its address
+    let u = crate::upload::url();
+    g.textc("ADD PICTURES + SONGS", 530, 54, 1, sc.text);
+    g.textc("ON THIS COMPUTER OPEN", 530, 72, 1, sc.dim);
+    g.textc(&u.trim_start_matches("http://").to_uppercase(), 530, 86, 1, sc.accent);
+    g.textc("IN A WEB BROWSER", 530, 100, 1, sc.dim);
     let a = if app.ex.pic_confirm { "PRESS X AGAIN TO DELETE IT" } else { "A: RENAME   X: DELETE   B: BACK" };
     hint2(g, sc, a, "OR COPY PICTURES INTO FOURTRIS/PICTURES/INBOX IN THE CONFIG FOLDER");
     draw_kb(g, app);
@@ -686,8 +685,8 @@ pub fn draw_music_pick(g: &Gfx, app: &App, x: i32, y: i32) {
         g.texts(&if sel { format!("> {}", t) } else { t }, x + 8, y + 6 + 18 * k as i32, 1, if sel { sc.accent } else { sc.text });
     }
     if list.len() == 2 {
-        g.texts("NO SONGS YET: ADD MP3S FROM", x + 8, y + h + 10, 1, sc.dim);
-        g.texts("THE PHONE PAGE (PICTURES SCREEN)", x + 8, y + h + 22, 1, sc.dim);
+        g.texts("NO SONGS YET: ON THIS COMPUTER OPEN", x + 8, y + h + 10, 1, sc.dim);
+        g.texts("LOCALHOST:8151 IN A BROWSER", x + 8, y + h + 22, 1, sc.dim);
     }
 }
 

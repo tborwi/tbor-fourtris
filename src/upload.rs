@@ -1,11 +1,12 @@
-//! Add pictures and songs from a phone (2026-12-23). A tiny web page served by the game on the home network
-//! (port 8151, LAN only, no internet needed): the title screen and the Options PICTURES/MUSIC screens show its QR.
+//! Add pictures and songs (2026-12-23). A tiny web page served by the game **for this computer only** (since
+//! 2027-01-01): it listens on 127.0.0.1:8151, so open http://localhost:8151 in a browser on the same computer. The
+//! PICTURES screen, the MUSIC dropdown and the Options hints show that address. Other devices on the network can't
+//! reach it, and a request must name this computer in Host (and Origin, when sent), so a web page open in a browser
+//! here can't post to it either. The phone QR codes were dropped: uploads stay local to the machine.
 //!
-//! Why this way (options weighed 2026-12-23, see AGENTS.md): a TV has no file picker and typing a URL with a pad is
-//! slow, so the phone does the picking. The page shrinks the photo to 256x256 in the phone's browser (so HEIC/huge
-//! photos never reach the game, any format the phone can show works) and sends raw RGBA; the game runs it through the
-//! auto 16-bit engine (pixelize.rs). Songs go up as the MP3 file itself. A folder drop (pictures/inbox, music/) works
-//! too for a PC.
+//! The page shrinks the photo to 256x256 in the browser (so HEIC/huge photos never reach the game, any format the
+//! browser can show works) and sends raw RGBA; the game runs it through the auto 16-bit engine (pixelize.rs). Songs go
+//! up as the MP3 file itself. A folder drop (pictures/inbox, music/) works too.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -26,7 +27,7 @@ pub static CHANGES: AtomicU32 = AtomicU32::new(0);
 
 pub fn start() {
     std::thread::spawn(|| {
-        let Ok(l) = TcpListener::bind(("0.0.0.0", PORT)) else {
+        let Ok(l) = TcpListener::bind(("127.0.0.1", PORT)) else {
             eprintln!("fourtris: upload page: port {} busy", PORT);
             return;
         };
@@ -44,11 +45,16 @@ pub fn start() {
     });
 }
 
-/// http://<LAN address>:8151 (None without a network).
-pub fn url() -> Option<String> {
-    let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
-    sock.connect("1.1.1.1:80").ok()?; // no packet sent: just picks the LAN source address
-    Some(format!("http://{}:{}", sock.local_addr().ok()?.ip(), PORT))
+/// The page's address, for the screens that point to it (this computer only).
+pub fn url() -> String {
+    format!("http://localhost:{}", PORT)
+}
+
+/// A request must name this computer: Host (and Origin, when the browser sends one) = localhost or 127.0.0.1 on our
+/// port. Stops DNS-rebinding tricks and cross-site posts from a web page open in a browser here.
+pub fn allowed(host: &str, origin: &str) -> bool {
+    let here = |h: &str| h == format!("localhost:{}", PORT) || h == format!("127.0.0.1:{}", PORT);
+    here(host) && (origin.is_empty() || origin.strip_prefix("http://").is_some_and(here))
 }
 
 fn reply(c: &mut TcpStream, code: &str, ctype: &str, body: &[u8]) -> std::io::Result<()> {
@@ -99,7 +105,7 @@ fn serve(mut c: TcpStream) -> std::io::Result<()> {
     r.read_line(&mut line)?;
     let mut parts = line.split_whitespace();
     let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or("/").to_string());
-    let mut len = 0usize;
+    let (mut len, mut host, mut origin) = (0usize, String::new(), String::new());
     loop {
         let mut h = String::new();
         if r.read_line(&mut h)? == 0 || h.trim().is_empty() {
@@ -108,8 +114,16 @@ fn serve(mut c: TcpStream) -> std::io::Result<()> {
         if let Some((k, v)) = h.split_once(':') {
             if k.eq_ignore_ascii_case("content-length") {
                 len = v.trim().parse().unwrap_or(0);
+            } else if k.eq_ignore_ascii_case("host") {
+                host = v.trim().to_ascii_lowercase();
+            } else if k.eq_ignore_ascii_case("origin") {
+                origin = v.trim().to_ascii_lowercase();
             }
         }
+    }
+    // this computer only (2027-01-01): a loopback peer, and Host/Origin naming this computer
+    if !c.peer_addr().map(|a| a.ip().is_loopback()).unwrap_or(false) || !allowed(&host, &origin) {
+        return reply(&mut c, "403 Forbidden", "text/plain", b"local only: open http://localhost:8151 on this computer");
     }
     let route = path.split('?').next().unwrap_or("/");
     match (method, route) {
@@ -218,5 +232,17 @@ mod tests {
         let have = ["A.mp3", "A 2.mp3"];
         assert_eq!(free_name("A.mp3", |n| have.contains(&n)), "A 3.mp3");
         assert_eq!(free_name("B.mp3", |n| have.contains(&n)), "B.mp3");
+    }
+
+    #[test]
+    fn this_computer_only() {
+        assert_eq!(url(), "http://localhost:8151");
+        assert!(allowed("localhost:8151", ""));
+        assert!(allowed("127.0.0.1:8151", "http://localhost:8151"));
+        assert!(!allowed("192.168.8.120:8151", ""));
+        assert!(!allowed("evil.example:8151", ""));
+        assert!(!allowed("localhost:8151", "http://evil.example"));
+        assert!(!allowed("localhost:8151", "https://localhost:8151"));
+        assert!(!allowed("", ""));
     }
 }

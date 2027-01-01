@@ -34,15 +34,16 @@ Plug in controllers before or after starting; press A (or Enter) to join.
   - **Demolition Derby**: everyone in one big well, 6 columns per player.
   - **Timed**: Bullet 1:00, Blitz 3:00, Rapid 5:00 or Marathon 30:00. Topping out wipes your well and costs you 25% of your points, then you play on. Most points wins.
 - **Garbage** (optional): line clears send rows to the other wells, at three strength levels.
-- **Player profiles**: 45 hand-drawn 16-bit icons, every Unicode emoji, or your own pictures. Pictures go up from
-  your phone through a QR code on the title screen, and the built-in "auto 16-bit" engine turns any photo into a sprite.
+- **Player profiles**: 45 hand-drawn 16-bit icons, every Unicode emoji, or your own pictures. Add pictures on the
+  computer running the game (http://localhost:8151 in a browser, or the pictures inbox folder), and the built-in
+  "auto 16-bit" engine turns any photo into a sprite.
   Each profile keeps its colour, options and points history. Optional Google sign-in uses the TV device flow, and only
   the account id and first name are kept.
 - **Leaderboard**: best points, games played, crowns, minutes played and recent points for every profile.
 - **30+ block colours**, including per-piece classic colours, team stripes, pastels and your own two-colour mixes.
   Three themes: Outrun, Classic and Black.
 - **Per-player options**: auto-drop (Up or pressure-sensitive trigger), a landing shadow, a column grid and KID MODE (that player's pieces fall at 40% speed).
-- **Your own music**: drop MP3s in the music folder or upload them from a phone. Three original chiptunes come with the game.
+- **Your own music**: drop MP3s in the music folder or add them at http://localhost:8151 on the same computer. Three original chiptunes come with the game.
 - **Controllers**: any SDL-mapped pad (Xbox, PlayStation, Switch, 8BitDo, GameCube, Steam...). On-screen prompts
   match each pad's own button names, and there is rumble on line clears and a raw-joystick fallback.
 - **Low latency**: one game tick per displayed frame at 60 Hz, inputs latched every frame, and integer-scaled
