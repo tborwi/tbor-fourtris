@@ -46,6 +46,7 @@ pub struct Profile {
     pub first: u64,              // unix time of the first round
     pub solo_score: (u64, u64),  // best single-player score (not TIMED) and when
     pub solo_lines: (u32, u64),  // most lines in a single-player round (not TIMED) and when
+    pub location: String,        // hub house of their latest round ("" without a hub); shown for same-name players
 }
 
 /// TIMED games score only line clears: their scores are not comparable with the other modes'.
@@ -145,8 +146,14 @@ pub fn append(rows: &[Row]) {
 /// Profiles from the history, best score first. `session_start`: unix time this run began (session crowns).
 pub fn profiles_from(text: &str, session_start: u64) -> Vec<Profile> {
     let mut out: Vec<Profile> = vec![];
-    let rows: Vec<Row> = text.lines().filter_map(parse).collect();
-    for r in rows.iter() {
+    // hub cache (?house=1): "#house\t<this install's house>", and column 17 = the house of each other-house line
+    let own = text.lines().find_map(|l| l.strip_prefix("#house\t")).unwrap_or("").to_string();
+    let parsed: Vec<(Row, String)> = text
+        .lines()
+        .filter_map(|l| parse(l).map(|r| (r, l.split('\t').nth(16).filter(|h| !h.is_empty()).unwrap_or(&own).to_string())))
+        .collect();
+    let (rows, houses): (Vec<Row>, Vec<String>) = parsed.into_iter().unzip();
+    for (r, house) in rows.iter().zip(houses.iter()) {
         // older lines have no player count: a round's lines share its time and mode (untracked players count as none)
         let players = if r.players > 0 { r.players as usize } else { rows.iter().filter(|o| o.time == r.time && o.mode == r.mode).count() };
         let i = match out.iter().position(|p| p.key == r.key) {
@@ -182,6 +189,7 @@ pub fn profiles_from(text: &str, session_start: u64) -> Vec<Profile> {
         p.recent.insert(0, r.score);
         p.recent.truncate(5);
         p.last = r.time;
+        p.location = house.clone();
         if p.first == 0 {
             p.first = r.time;
         }

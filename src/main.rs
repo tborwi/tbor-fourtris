@@ -1004,6 +1004,17 @@ impl App {
         }
     }
 
+    /// LEADERBOARD + attract pages (2027-01-01): Google-signed-in players only (the same people in every house via
+    /// the hub), best points first (best of the normal and timed modes).
+    fn board(&self) -> Vec<&stats::Profile> {
+        let mut v: Vec<&stats::Profile> = self.stats.iter().filter(|p| p.key.starts_with("g:")).collect();
+        v.sort_by(|a, b| b.best.max(b.best_timed).cmp(&a.best.max(a.best_timed)).then(b.last.cmp(&a.last)));
+        v
+    }
+    fn board_owned(&self) -> Vec<stats::Profile> {
+        self.board().into_iter().cloned().collect()
+    }
+
     /// Which numbers the score panels and results show (see `Show`).
     fn show(&self) -> Show {
         match self.m.as_ref() {
@@ -1369,7 +1380,7 @@ impl App {
             Screen::Title => {
                 if self.t >= ATTRACT_AFTER && self.ctrls.iter().all(|c| c.held() == 0) {
                     self.stats = stats::load(self.session_start);
-                    if !self.stats.is_empty() {
+                    if !attract_pages(&self.board_owned()).is_empty() {
                         self.go(Screen::Attract);
                         return;
                     }
@@ -1378,13 +1389,13 @@ impl App {
             }
             Screen::Attract => {
                 // any button = back to the title (the press is used up, so it doesn't pick a menu item too)
-                let pages = ATTRACT_PAGE * attract_pages(&self.stats).len() as u32;
+                let pages = ATTRACT_PAGE * attract_pages(&self.board_owned()).len() as u32;
                 if self.ctrls.iter().any(|c| c.pressed != 0) || self.t >= pages {
                     self.go(Screen::Title);
                 }
             }
             Screen::Scores => {
-                let n = self.stats.len();
+                let n = self.board().len();
                 if self.any_pressed(B_UP).is_some() && self.opt > 0 {
                     self.opt -= 1;
                     self.mixer.ui(0);
@@ -2182,6 +2193,9 @@ fn draw_title(g: &Gfx, app: &App) {
     if (app.t / 30) % 2 == 0 {
         g.textc("PRESS A (KEYBOARD: ENTER) TO PLAY", 216 + 165, 282, 1, sc.dim);
     }
+    // version + build date at the bottom (2027-01-01)
+    let ver = format!("V{}  BUILT {}", env!("CARGO_PKG_VERSION"), env!("FOURTRIS_BUILD_DATE"));
+    g.textc(&ver, 216 + 165, 348, 1, sc.dim);
     draw_upload_qr(g, app);
 }
 
@@ -2562,7 +2576,8 @@ fn date_text(t: u64) -> String {
 fn draw_attract(g: &Gfx, app: &App) {
     let sc = app.scheme();
     g.background(sc, app.t, LW / 2);
-    let pages = attract_pages(&app.stats);
+    let board = app.board_owned();
+    let pages = attract_pages(&board);
     if pages.is_empty() {
         return;
     }
@@ -2613,12 +2628,13 @@ fn draw_scores(g: &Gfx, app: &App) {
     for (x, h) in cols {
         g.texts(h, x, 46, 1, sc.dim);
     }
-    if app.stats.is_empty() {
+    let board = app.board();
+    if board.is_empty() {
         g.textc("NO PLAYERS YET", LW / 2, 140, 2, sc.text);
-        g.textc("IN THE LOBBY PRESS START AND PICK AN ICON (OR SIGN IN WITH GOOGLE):", LW / 2, 170, 1, sc.dim);
+        g.textc("IN THE LOBBY PRESS START AND SIGN IN WITH GOOGLE:", LW / 2, 170, 1, sc.dim);
         g.textc("EVERY ROUND YOU PLAY IS KEPT HERE", LW / 2, 182, 1, sc.dim);
     }
-    for (r, p) in app.stats.iter().skip(app.opt).take(SCORE_ROWS).enumerate() {
+    for (r, p) in board.iter().skip(app.opt).take(SCORE_ROWS).enumerate() {
         let y = 62 + r as i32 * 22;
         let paint = choice_by_name(sc, &p.color).map_or(Paint::Solid(0), |c| choice(sc, c).1);
         let c = pal(sc, paint.main());
@@ -2627,6 +2643,11 @@ fn draw_scores(g: &Gfx, app: &App) {
         }
         let name: String = p.name.chars().take(16).collect();
         g.texts(&name, 44, y, 1, c);
+        // same name as another player on the board: show where they play (the hub house, 2027-01-01)
+        if !p.location.is_empty() && board.iter().filter(|o| o.name.eq_ignore_ascii_case(&p.name)).count() > 1 {
+            let loc: String = p.location.to_uppercase().chars().take(16).collect();
+            g.texts(&loc, 44, y + 10, 1, sc.dim);
+        }
         let or_dash = |v: u64| if v > 0 { v.to_string() } else { "-".to_string() };
         g.texts(&or_dash(p.best), 146, y, 1, sc.text);
         g.texts(&or_dash(p.best_timed), 196, y, 1, sc.text);
@@ -2637,8 +2658,8 @@ fn draw_scores(g: &Gfx, app: &App) {
         let last: Vec<String> = p.recent.iter().take(4).map(|x| x.to_string()).collect();
         g.texts(&last.join(" "), 422, y, 1, sc.dim);
     }
-    if app.stats.len() > SCORE_ROWS {
-        g.textc(&format!("{}-{} OF {}", app.opt + 1, (app.opt + SCORE_ROWS).min(app.stats.len()), app.stats.len()), LW / 2, 330, 1, sc.dim);
+    if board.len() > SCORE_ROWS {
+        g.textc(&format!("{}-{} OF {}", app.opt + 1, (app.opt + SCORE_ROWS).min(board.len()), board.len()), LW / 2, 330, 1, sc.dim);
     }
     g.textc("UP/DOWN: SCROLL   B: BACK", LW / 2, 344, 1, sc.dim);
 }

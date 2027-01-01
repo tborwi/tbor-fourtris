@@ -365,3 +365,8 @@ Full notes with ROM addresses: `docs/tengen-notes.md`. Summary:
   points, **LAST STANDING hides both and levels never advance** (`Match::fixed_level`, speed stays level 0); the panel,
   header and results show **DROPPED** (pieces placed, `Player::pieces`). **KID MODE = 40% speed** (gravity x2.5). 47 tests
   Linux + Wine. Installed on the TV box; Windows zip sent to the owner; other installs: see the house KB.
+- 2027-01-01 (v0.5.0): **LEADERBOARD = Google-signed-in players only** (icon-only profiles are still recorded, just not
+  listed; same filter for the attract pages), ranked by best points (max of BEST and TIMED; `App::board`). **Location for
+  same-name players**: the hub's `GET /v1/rounds?house=1` sends `#house\t<own house>` + a 17th column (the house of each
+  line); `Profile::location` = house of their latest round, shown under the name when two board entries share a name.
+  **Title screen shows `V<version>  BUILT <date>`** at the bottom (build.rs sets FOURTRIS_BUILD_DATE, UTC). 47 tests.

@@ -71,7 +71,7 @@ pub fn sync() {
                 .status();
         }
         if let Some(cache) = cache_path() {
-            if let Ok(out) = curl(&c, "/v1/rounds").output() {
+            if let Ok(out) = curl(&c, "/v1/rounds?house=1").output() {
                 if out.status.success() {
                     let old = std::fs::read(&cache).unwrap_or_default();
                     if old != out.stdout {
